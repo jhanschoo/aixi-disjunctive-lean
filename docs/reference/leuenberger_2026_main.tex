@@ -1,0 +1,1940 @@
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%                     LaTeX Tips & Template                 %%
+%%                   Marcus Hutter (2000-2012)               %%
+% For free usage&adaptation as long as this&next line is kept %
+%%      Adapted from  http://www.hutter1.net/lattt.tex       %%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%-------------------------------------------------------------%
+%-------------------------------%
+%   Compiler-Switches           %
+%-------------------------------%
+%default value is false, explanation refers to true
+\newif\ifprivate                % print private comments
+\newif\ifconf                   % conference or journal versus techreport style
+\newif\ifshort                  % short version
+\newif\ifcompress               % compressed style
+\newif\ifuc                     % parts under construction
+\newif\iffinal                  % final versus first submission
+%\RequirePackage[demo]{graphicx} % Use [demo] not [draft] if images are missing
+
+%Journal/TecReport version
+%\privatefalse\conffalse\shortfalse\compressfalse\ucfalse\finalfalse
+%Conference version
+%\privatefalse\conftrue\shorttrue\compressfalse\ucfalse\finalfalse
+%Everything
+\privatetrue\conffalse\shortfalse\compressfalse\uctrue\finalfalse
+
+%-------------------------------%
+%   Document-Style              %
+%-------------------------------%
+\ifconf
+
+\documentclass[runningheads,a4paper,oribibl,envcountsame]{llncs}
+\def\eqvsp{} \newdimen\paravsp  \paravsp=1.3ex % named paragraph spacing
+\ifcompress % use mildly and never for final versions
+\usepackage{times}
+\def\baselinestretch{0.99} % min:0.98 % \offinterlineskip \baselineskip=-1ex
+\advance\textwidth by 1mm  % max:1mm
+\advance\textheight by 1mm % max:1mm
+\allowdisplaybreaks
+\def\eqvsp{6pt} \paravsp=0.5ex
+\fi
+
+\else %else conf 
+
+\documentclass[12pt,twoside]{article}
+\def\eqvsp{} \newdimen\paravsp  \paravsp=1.3ex % named paragraph spacing
+\topmargin=-10mm  \oddsidemargin=5mm \evensidemargin=5mm
+\textwidth=15cm \textheight=22cm
+%\pagecolor[rgb]{0,0,0}\color[rgb]{1,1,1} % inverting paper color
+
+\fi
+
+% Most useful packages. Only include those you need.
+\usepackage[mathletters]{ucs} % allows some more UniCode math symbols $Ï‰=âˆ‡Ã—u$
+% Declares unicode \mathcal{} letters. Needs to come *before* \usepackage[utf8x]{inputenc}
+\def\dMCal#1#2{\DeclareUnicodeCharacter{1200#1}{\mathcal{#2}}}
+\dMCal{16}{A}\dMCal{17}{B}\dMCal{18}{C}\dMCal{19}{D}\dMCal{20}{E}\dMCal{21}{F}
+\dMCal{22}{G}\dMCal{23}{H}\dMCal{24}{I}\dMCal{25}{J}\dMCal{26}{K}\dMCal{27}{L}
+\dMCal{28}{M}\dMCal{29}{N}\dMCal{30}{O}\dMCal{31}{P}\dMCal{32}{Q}\dMCal{33}{R}
+\dMCal{34}{S}\dMCal{35}{T}\dMCal{36}{U}\dMCal{37}{V}\dMCal{38}{W}\dMCal{39}{X}
+\dMCal{40}{Y}\dMCal{41}{Z}
+%\usepackage[utf8x]{inputenc} % interprets many UniCode characters correctly $âˆƒÎ±âˆ€Î²:Î±â†’Î²,ð¯âˆˆâ„,âˆ«_Îµ^Î¸â‰¤âˆž,âˆ‘_Î³^Î´,ð´ð¯â†Î»ð¯,xâˆˆAâŠ‚â„$
+\usepackage[T1]{fontenc}    % use 8-bit T1 fonts for proper hyphenation, ligature, and copy&paste from pdf for Ã¤Ã¶Ã¼ÃŸ etc.
+\usepackage{latexsym,amsmath,amssymb}
+%\iffinal\else\usepackage[displaymath, mathlines]{lineno}\linenumbers\fi % line-numbers for proof-reading [pagewise,modulo]
+\usepackage{hyperref} % options: [hypertex,breaklinks,draft]
+\makeatletter\def\HyPsd@expand@utfviii{}\makeatother % fixes incompatibility with utf8x (vii->viii in 26Nov23)
+\usepackage{wrapfig}  % text wrapped around figures and tables
+\usepackage{thmtools} % Hack for cleveref to work properly with envcountsame option: https://tex.stackexchange.com/questions/730148/cref-refers-to-lemmas-as-theorems
+\usepackage{ntheorem} % framed and list of theorems [standard,framed,thref] \listtheorems{types}. Needed for cleveref to work properly
+\usepackage[capitalize]{cleveref} % \cref{} automatically creates Theorem~\ref{} etc.
+\crefname{equation}{}{} \Crefname{equation}{}{} % reference to equations just as (#)
+\crefname{figure}{Figure}{Figures} % default is Fig.
+%\usepackage{selectp}\outputonly{1-5} % output only selected pages
+%\usepackage{makeidx}\makeindex
+%\usepackage{multicol} % multiple and balanced out columns. \threecolindex
+%\usepakcage{times}    % more condensed font
+\usepackage{graphicx} % eps/pdf graphics \includegraphics[width=0.49\textwidth,trim=0 5ex 0 0]{figure.pdf}} % use trim for positioning
+%\usepackage[usenames]{color} %[monochrome]
+%\usepackage[dvipsnames]{xcolor} % color including names
+\usepackage[all]{xy}  % graphs and diagrams. MiKTex/doc/generic/xypic/xyrefer.pdf. http://xy-pic.sourceforge.net/
+\usepackage{tikz}     % low-level graphics based on PGF. MiKTex/doc/generic/pgf/pgfmanual.pdf. http://sourceforge.net/projects/pgf/
+%\def\pgfsysdriver{pgfsys-dvipdfm.def}
+\usepackage{pgfplots} % high-level plots based on pgf/tiks. MiKTex/doc/latex/pgfplots/pgfplots.pdf. http://pgfplots.sourceforge.net/
+\pgfplotsset{compat = newest} % replace by 1.8 or latest available
+\usepackage{calc}     % arithmetical calculations in LaTeX
+%\usepgfplotslibrary{external} % creates pgf->pdf figures and speeds up compilation
+%\tikzexternalize %[shell escape=-enable-write18]. Set WinEdt->Options->Execution Modes->pdflatex->switches-> --enable-write18
+%\usepackage{natbib}\setcitestyle{notesep={; },round,aysep={},yysep={;}} % natbib (Author Year) citation style
+
+\sloppy % avoids lines sticking out of margin  via more aggressive white space stretch
+%\lineskip=0pt % avoid increased line distance due to formulas sticking out % not needed anymore due to better typesetting engine (I guess)
+
+%-------------------------------%
+%     My Math-Environments      %
+%-------------------------------%
+\def\,{\mskip 3mu} \def\>{\mskip 4mu plus 2mu minus 4mu} \def\;{\mskip 5mu plus 5mu} \def\!{\mskip-3mu}
+\def\dispmuskip{\thinmuskip= 3mu plus 0mu minus 2mu \medmuskip=  4mu plus 2mu minus 2mu \thickmuskip=5mu plus 5mu minus 2mu}
+\def\textmuskip{\thinmuskip= 0mu                    \medmuskip=  1mu plus 1mu minus 1mu \thickmuskip=2mu plus 3mu minus 1mu}
+\ifprivate\else\iffinal\else\def\dispmuskip{}\def\textmuskip{}\fi\fi
+\textmuskip
+\def\beq{\eqvsp\dispmuskip\begin{equation}}    \def\eeq{\eqvsp\end{equation}\textmuskip}
+\def\beqn{\eqvsp\dispmuskip\begin{displaymath}}\def\eeqn{\eqvsp\end{displaymath}\textmuskip}
+\def\bqa{\eqvsp\dispmuskip\begin{eqnarray}}    \def\eqa{\eqvsp\end{eqnarray}\textmuskip}
+\def\bqan{\eqvsp\dispmuskip\begin{eqnarray*}}  \def\eqan{\eqvsp\end{eqnarray*}\textmuskip}
+
+%\iftwocol\def\tc#1{#1}\def\ntc#1{}\else\def\tc#1{}\def\ntc#1{#1}\fi % conditional commands for (not) twocolumn esp. \tc{\\} and \tc{&}
+%\iftwocol\def\tcbr{\nonumber\\}\else\def\tcbr{}\fi % conditional two-column equation break (obsolete)
+%\iftwocol\def\tca{&}\else\def\tca{}\fi % conditional two-column equation alignment & (obsolete)
+
+%-------------------------------%
+%  Generic Macro-Definitions    %
+%-------------------------------%
+% boldface theorem head font (use with amsthm)
+%\newtheoremstyle{boldtitle}{\topsep}{\topsep}{}{}{\bfseries\boldmath}{}{5pt}{\thmname{#1}\thmnumber{ #2}\thmnote{ (#3)}}
+%\theoremstyle{boldtitle}
+% environment macros
+\ifconf % most publisher style files already contain common theorem environments
+%\renewcommand{\examplename}{\rm\bfseries Example}
+%\newtheorem{myexample}[theorem]{Example}
+\newtheorem{principle}[theorem]{Principle}
+
+\else % in article style, all theorem environments have to be defined.
+\newtheorem{theorem}{Theorem}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{principle}[theorem]{Principle}
+\newenvironment{keywords}{\centerline{\bf\small
+Keywords}\begin{quote}\small}{\par\end{quote}\vskip 1ex}
+\fi
+\newenvironment{proof}{{\vskip 1ex\noindent\bf Proof. }}{\qed\vskip 1ex}  % qed breaks lineno. Use 
+
+% structural macros
+%\def\aidx#1{\protect\index{#1}} % authors & editors to index
+\def\idx#1{\index{#1}#1}        %\idx{name} for also in text
+\def\indxs#1#2{\index{#1!#2}\index{#2!#1}} % symmetric indexing
+\newtheorem{myexample}[theorem]{Example} % handmade example environment
+\def\fexample#1#2#3{\vspace{-1ex}\begin{myexample}[#2]\label{#1}\rm #3
+\hspace*{\fill} $\blacklozenge\quad$ \end{myexample}\vspace{-2ex} } % hollow: \diamondsuit
+\def\paradot#1{\vspace{\paravsp plus 0.5\paravsp minus 0.5\paravsp}\noindent{\bf\boldmath{#1.}}} % boldface paragraph.
+\def\paranodot#1{\vspace{\paravsp plus 0.5\paravsp minus 0.5\paravsp}\noindent{\bf\boldmath{#1}}} % boldface paragraph
+%\usepackage{titlesec}  % \subsection redefinition. alternative to paradot
+%\titleformat{\subsection}[runin]{\normalfont\normalsize\bfseries\boldmath}{}{0ex}{}[.]
+%\titlespacing{\subsection}{0pt}{*1}{*1.3}
+\def\blob{\noindent$\hspace*{1.8ex}\bullet\;\;$}  % simple itemization without vertical spacing
+\def\tab{\noindent\hspace*{4.2ex}}                % indent item without blob
+\def\qmbox#1{{\quad\mbox{#1}\quad}} % space text space in math mode
+\def\hrefurl#1{\href{#1}{\rule{0ex}{1.7ex}\color{blue}\underline{\smash{#1}}}} % hyperlinked,underlined,blue url
+\def\hrefu#1#2{\href{#1}{\rule{0ex}{1.7ex}\color{blue}\underline{\smash{#2}}}} % hyperlinked,underlined,blue url
+\def\fillpagebreak#1{\par\vspace{0pt plus #1\textheight}\pagebreak[3]\vspace{0pt plus -#1\textheight}} % break page if less than #1 fraction of page free, e.g. #1=.3
+
+% simple abbreviation macros
+\gdef\ignoreoutput#1{\setbox0\vbox{\everypar{}#1}} % execute #1 but don't print
+\def\req#1{\eqref{#1}}          % reference to equations (obsolete \def\req#1{(\ref{#1})})
+\def\toinfty#1{\smash{\xrightarrow{#1\to\infty}}} % limit
+\def\iffs{\Leftrightarrow}      % if and only if
+\def\eps{\varepsilon}           % small real > 0
+\def\epstr{\epsilon}            % empty string
+\def\nq{\hspace{-1em}}          % negative 1em space
+\ifprivate\def\todo#1{{\color[rgb]{.6,.3,.0}\it[[ToDo:\ #1]]}}\else\def\todo#1{}\fi % brown
+\ifprivate\def\note#1{{\color[rgb]{.5,.5,.0}\it[[Note:\ #1]]}}\else\def\note#1{}\fi % olive
+\def\qed{\hspace*{\fill}\rule{1.4ex}{1.4ex}$\quad$\\} % end of proof
+\def\qedeq{\rule{1.4ex}{1.4ex}} % end of proof in last displayed equation
+%\def\eoe{\hspace*{\fill} $\diamondsuit\quad$\\} % end of example \blacklozenge filled diamonds
+\def\eoe{\hspace*{\fill} $\blacklozenge\quad$} % end of example
+\def\eor{\hspace*{\fill} {\LARGE\textbullet}$\quad$} % end of remark
+%\AtEndEnvironment{proof}{\qed\endproof}
+\AtEndEnvironment{example}{\eoe\endexample}
+\AtEndEnvironment{remark}{\eor\endremark}
+\def\Euro{$\,$C$\!\!\!\!\!$\raisebox{0.2ex}{=}} % Handmade Euro symbol
+\def\fr#1#2{{\textstyle{#1\over#2}}} % textstyle fraction
+\def\frs#1#2{{^{#1}\!/\!_{#2}}} % ^#1/_#2 fraction
+\def\SetR{\mathbb{R}}           % Set of Real numbers
+\def\SetN{\mathbb{N}}           % Set of Natural numbers
+\def\SetB{\mathbb{B}}           % Set {0,1}
+\def\SetZ{\mathbb{Z}}           % Set of Integers numbers
+\def\SetQ{\mathbb{Q}}           % Set of Rational numbers
+\def\e{{\rm e}}                 % natural base e
+\def\B{\{0,1\}}                 % {0,1}
+\def\E{{\mathbb E}}             % Expectation
+\def\P{{\rm P}}                 % Probability
+\def\lb{{\log_2}}               % binary logarithm
+\def\v{\boldsymbol}             % boldface vector (alt:\boldsymbol\frak\Bbb\pmb\text)
+\def\m#1{{\bf #1}}              % font for matrices
+\def\trp{{\!\top\!}}            % transpose
+\def\G{\Gamma}                  % frequently used Greek letters
+\def\a{\alpha}
+\def\d{\delta}
+\def\g{\gamma}
+\def\s{\sigma}
+\def\t{\theta}
+
+%-------------------------------%
+%     Paper-Specific Macros     %
+%-------------------------------%
+\def\cA{{\cal A}}               % alphabet
+\def\cX{{\cal X}}               % set
+\def\l{\ell}                    % length
+\def\smileymask{{\rm{O}\hspace{-7pt}^{â‹…â‹…}\hspace{-9pt}=}}
+\def\smileymaskbf{\boldsymbol{{\rm{O}\hspace{-7pt}^{â‹…â‹…}\hspace{-10pt}=}}}
+\def\forAE{\rotatebox[origin=c]{180}{\sf\AE}} % glued \exists\forall
+\def\argmax{\mathop{\text{argmax}}} % same as %\DeclareMathOperator*{\argmax}{argmax} % * is important
+
+
+
+
+% Decision Theory Paper-Specific Packages (taken from yudkowsky2017functional)
+\usepackage{amsmath,amssymb,amsopn,amsfonts}
+\usepackage{mdwlist}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{mathtools}
+\usepackage{relsize}
+\usepackage{lmodern}
+\usepackage[ruled,vlined,noend]{algorithm2e}
+\usepackage{tikz}
+\usepackage[font=small]{caption,subcaption}
+\usepackage[colorinlistoftodos,textsize=small,disable]{todonotes}
+\usetikzlibrary{shapes,arrows}
+\usetikzlibrary{positioning,intersections}
+\usepackage{microtype}
+% \usepackage{authblk}
+\usepackage[e]{esvect}
+
+% Standard commands:
+%\DeclareMathOperator*{\argmax}{argmax\;}
+\newcommand{\ch}{\bibstring{chapter}\xspace}
+\newcommand{\pp}{\bibstring{page}\xspace}
+\newcommand{\set}[1]{\ensuremath{\{\,#1\,\}}}
+\newcommand{\ind}{\,;\,}
+\newcommand{\Quote}[1]{\ensuremath{\ulcorner#1\urcorner}}
+\newcommand{\PA}{\ensuremath{\mathcal{P}\!\mathcal{A}}\xspace}
+\newcommand{\ZF}{\ensuremath{\mathcal{ZF}}\xspace}
+\newcommand{\RR}{\ensuremath{\mathbb{R}}\xspace}
+\newcommand{\QQ}{\ensuremath{\mathbb{Q}}\xspace}
+\newcommand{\PP}{\ensuremath{\mathbb{P}}\xspace}
+\newcommand{\EE}{\ensuremath\mathbb{E}}
+\newcommand{\Algorithm}[1]{algorithm~\ref{alg:#1}}
+\newcommand{\Alg}[1]{algorithm~\ref{alg:#1}}
+\newcommand{\Figure}[1]{figure~\ref{fig:#1}}
+\newcommand{\Fig}[1]{figure~\ref{fig:#1}}
+\newcommand{\Rule}[1]{desideratum~\ref{rule:#1}}
+\newcommand{\Section}[1]{section~\ref{sec:#1}}
+\newcommand{\Sec}[1]{section~\ref{sec:#1}}
+\newcommand{\Table}[1]{table~\ref{tab:#1}}
+\newcommand{\Tab}[1]{table~\ref{tab:#1}}
+\newcommand{\Theorem}[1]{theorem~\ref{thm:#1}}
+\newcommand{\Dil}[1]{dilemma~\ref{dil:#1}}
+\newcommand{\Thm}[1]{theorem~\ref{thm:#1}}
+\newcommand{\eq}[1]{\eqref{eq:#1}}
+\newcommand{\Equation}[1]{equation~\eq{#1}}
+\newcommand{\Eqn}[1]{equation~\eq{#1}}
+\newtheorem{dilemma}{Dilemma}
+\newcommand{\NN}{\mathbb{N}}
+
+%Paper-specific commands:
+
+\newcommand{\paper}{paper\xspace}
+\newcommand{\nproblems}{twelve\xspace}
+\newcommand{\Do}{\ensuremath{\mathtt{do}}}
+\newcommand{\True}{\ensuremath{\mathtt{true}}}
+\newcommand{\cond}{\;\middle|\;}
+\newcommand{\V}[1]{\text{\textsc{#1}}}
+\newcommand{\N}[1]{\text{$\lnot$\textsc{#1}}}
+\newcommand{\GG}{\ensuremath{\mathbb{G}}\xspace}
+\newcommand{\then}{\hookrightarrow}
+\newcommand{\model}{M}
+\newcommand{\Cfor}[1]{\model\textsuperscript{$#1\!\then$}}
+\newcommand{\algo}[2][]{\text{\textsc{#2}\texttt{(}#1\texttt{)}}}
+\DeclareSymbolFont{symbolsC}{U}{txsyc}{m}{n}
+\DeclareMathSymbol{\strictif}{\mathrel}{symbolsC}{74}
+\DeclareMathSymbol{\boxright}{\mathrel}{symbolsC}{128}
+
+\newcommand{\Var}[1]{\text{\textsc{#1}}}
+\newcommand{\Val}[1]{\text{\textit{#1}}}
+\newcommand{\Act}{\Var{Act}\xspace}
+\newcommand{\Obs}{\Var{Obs}\xspace}
+\newcommand{\Outcome}{\Var{Outcome}\xspace}
+\newcommand{\Util}{\ensuremath{\mathcal U}\xspace}
+\newcommand{\VV}{\Var{V}\xspace}
+\newcommand{\act}{\ensuremath{a}\xspace}
+\newcommand{\obs}{\ensuremath{x}\xspace}
+
+\newcommand{\FDTvar}{\Var{fdt}}
+\newcommand{\FDTmx}[1][\underline{\obs}]{\ensuremath{\FDTvar(\underline{\model}, #1)}}
+\newcommand{\FDTpg}{\ensuremath{\FDTvar(\underline{\Pf}, \underline{\Gf})}}
+\newcommand{\FDTpgv}[1]{\ensuremath{\FDTvar(\underline{\Pf}, \underline{\Gf}, \Val{#1})}}
+\newcommand{\Pe}{P^\mathit{E}}
+\newcommand{\Pc}{P^\mathit{C}}
+\newcommand{\Pf}{P^\mathit{F}}
+\newcommand{\Gc}{G^\mathit{C}}
+\newcommand{\Gf}{G^\mathit{F}}
+\newcommand{\Mc}{\model^\mathit{C}}
+\newcommand{\Mf}{\model^\mathit{F}}
+
+\newcommand{\EDT}{\mathrm{EDT}}
+\newcommand{\CDT}{\mathrm{CDT}}
+\newcommand{\FDT}{\mathrm{FDT}}
+
+\SetKwFunction{Universe}{Universe}
+\SetKwFunction{PBDT}{PBDT}
+\SetKwFunction{sorted}{sorted}
+\SetKwProg{Fn}{def}{:}{end}
+\SetKwIF{If}{ElseIf}{Else}{if}{:}{elif}{else:}{end}
+\SetKwFor{For}{for}{:}{end}
+\DontPrintSemicolon
+
+
+
+
+
+%-------------------------------%
+\begin{document}
+%-------------------------------%
+% Sets vertical spacing for all math environments including algin to the smart $$ default
+% \*displayshortskip is unfortunately ignored by amsmath align etc
+\ifcompress
+\abovedisplayskip=6pt plus 2pt minus 2pt      % min:6pt plus 2pt minus 2pt, moderate:9pt plus 3pt minus 6pt, default:12pt plus 3pt minus 9pt
+\abovedisplayshortskip=0pt plus 3pt           % min:0pt plus 3pt,           moderate:0pt plus 3pt,           default: 0pt plus 3pt
+\belowdisplayskip=6pt plus 2pt minus 2pt      % min:6pt plus 2pt minus 2pt, moderate:9pt plus 3pt minus 6pt, default:12pt plus 3pt minus 9pt
+\belowdisplayshortskip=4pt plus 2pt minus 2pt % min:4pt plus 2pt minus 2pt, moderate:7pt plus 3pt minus 4pt, default: 7pt plus 3pt minus 4pt
+%\setlength{\abovedisplayskip}{\eqdvsp} % needs to be after \begin{document}
+%\setlength{\belowdisplayskip}{\eqdvsp} % default for $$ is smart 5-12pt, for equation/align it's dumb ~12pt
+\else % Default values
+%\abovedisplayskip=9pt plus 3pt minus 6pt      % default: 12pt plus 3pt minus 9pt
+%\abovedisplayshortskip=0pt plus 3pt           % default: 0pt plus 3pt
+%\belowdisplayskip=9pt plus 3pt minus 6pt      % default: 12pt plus 3pt minus 9pt
+%\belowdisplayshortskip=7pt plus 3pt minus 4pt % default: 7pt plus 3pt minus 4pt
+\fi
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%                    T i t l e - P a g e                    %%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\ifconf
+
+\title{LaTeX Tips \& Template}
+%\titlerunning{}
+\author{Marcus Hutter}
+%\authorrunning{}
+%\institute{RSISE \ / \ ANU \ / \ NICTA \ / \ \texttt{http:}//\texttt{www.hutter1.net}
+%\institute{\normalsize RSISE$\,$@$\,$ANU and SML$\,$@$\,$NICTA \\
+\institute{\normalsize Research School of Computer Science \\
+\normalsize Australian National University *****AND ETHZ*****\\
+\normalsize Canberra, ACT, 2601, Australia \\
+\normalsize \hrefurl{http://www.hutter1.net/}
+%\normalsize \texttt{marcus@hutter1.net \ \  www.hutter1.net}
+\footnote[0]{Latest version at \hrefurl{http://www.hutter1.net/official/bib.htm\#?????}.}
+%This work was supported by SNF grant 2100-67712.02.}
+\\
+%\email{marcus.hutter@gmx.net} \hspace{6ex} \texttt{http://www.hutter1.net/}
+}\maketitle
+
+\else
+
+\title{\vspace{-4ex}
+\vskip 2mm\bf\Large\hrule height5pt \vskip 4mm
+Behavioral Entropy, Tempered Self-AIXI, Valence
+\vskip 4mm \hrule height2pt}
+\author{{\bf Gabriel Leuenberger}\\[3mm]
+%\normalsize RSISE \ / \ ANU \ / \ NICTA \ / \ \texttt{http:}//\texttt{www.hutter1.net}}
+%\normalsize RSISE$\,$@$\,$ANU / SML$\,$@$\,$NICTA / www.hutter1.net }
+%\normalsize RSISE$\,$@$\,$ANU \ --- \ www.hutter1.net \ --- \ SML$\,$@$\,$NICTA }
+%\normalsize RSISE$\,$@$\,$ANU and SML$\,$@$\,$NICTA \\
+%\normalsize SoCS, RSISE, IAS, CECS, NICTA \\[-0.5ex] \\
+%\normalsize Research School of Computer Science \\[-0.5ex] %, NICTA \\
+%\normalsize Australian National University \\[-0.5ex]
+%\normalsize Canberra, ACT, 2601, Australia \\
+%\normalsize \hrefurl{http://www.hutter1.net/}
+\normalsize AIXI Labs Fellowship\\[2mm]
+%\normalsize Latest Version \& Slides \& Video @\\
+%\normalsize Latest version \& more @\\[0mm]
+%\normalsize \hrefurl{http://www.hutter1.net/lattt.pdf}
+\iffalse
+\begin{minipage}{0.45\textwidth}\raggedleft
+%\normalsize Research School of Computer Science \\ %, NICTA \\
+%\normalsize Australian National University \\
+\normalsize RSCS$\,$@$\,$ANU and SML$\,$@$\,$NICTA \\
+\normalsize Canberra, ACT, 2601, Australia
+\end{minipage}
+~~\&~~
+\begin{minipage}{0.4\textwidth}\raggedright
+\normalsize Department of Computer Science \\
+\normalsize ETH Z\"urich, Switzerland
+\end{minipage}
+\fi
+}
+%\iffinal\thanks{A shorter version appeared in the proceedings of the AISTATS 2005 conference \cite{Hutter:04bayestree}.}\\
+%\else\thanks{Preliminary results have been presented at the AISTATS 2005 conference \cite{Hutter:04bayestree}.}\\
+%\if
+\iffinal\date{?May? 200?}\fi % Fix final date to avoid (e.g.arXiv) recompilation producing a new date
+\maketitle
+%\vspace*{-5ex}
+
+\fi
+
+\begin{abstract}
+\iftrue % New abstract
+In this manuscript,
+I share some of my AIXI-based theorems, ideas, research questions, related to behavioral entropy, behavioral information gain, valence/hedonic utility, 
+which seem to appear in multiple different relevant contexts or within different theoretical frameworks, 
+including AIXI.
+This was one of my multiple AIXI Labs fellowship projects.
+For universal agents, roughly speaking, 
+the idea is that perpetual minimal rewards cause universal agents to behave in a more complicated, varied, ever-changing manner,
+while conversely, perpetual maximal rewards cause universal agents to behave in a simpler, monotonous, repetitive manner.
+The mathematical proofs were harder than I anticipated.
+One runs into the arithmetical hierarchy sometimes.
+In this manuscript, you will see that I explored multiple different ways to find such proofs about AIXI until I managed to find some elegant rigorous theorems shown in Section \ref{Rigorous negative AIXI Theorems Section}.
+I started this project relatively late and I am past the end of this fellowship, so, I won't be spending too much time on this project anymore.
+So, any contributions by subsequent fellows are very welcome, 
+such that we could eventually turn this project into a great journal publication. 
+I think that you will find connections to various AIXI-Labs-relevant works via this manuscript.
+This manuscript contains zero AI slop. Have fun!
+% tiny top-level table of contents
+\ifconf\else\vspace{5ex}\def\contentsname{\centering\normalsize Contents}\setcounter{tocdepth}{1}
+{\parskip=-2.7ex\tableofcontents}\fi
+\end{abstract}
+
+\ifconf\else\vspace*{-2ex}
+%\begin{keywords} %\small
+%keyword 1, keyword 2, keyword 3.
+%\end{keywords}
+%\fi
+
+%\ifconf\else\newpage
+
+
+
+
+
+
+\section{Background Story}\label{background story}
+Since LLMs undergo reinforcement learning before runtime inference but receive no such RL rewards during runtime inference,
+Cole Wyeth was asking me what quantity LLMs, or an AGI, may be intending to maximize instead.
+My answer was that this quantity may be so-called valence or 'hedonic utility', since this is also what humans usually intend to optimize.
+While a simple RL reward signal is merely a number provided to an agent, 
+it can cause valence or hedonic utility to emerge, which is woven deeply into the agent's subjective experience,
+as we know from humans.
+
+However, a satisfactory mathematical model of valence has never been developed. 
+One attempt at developing such a mathematical model can be found in Johnson's Principia Qualia \cite{johnson2016principia}.
+I have also read Tononi's integrated information theory (IIT) \cite{tononi2015integrated} a long time ago and then developed my own simple IIT-based mathematical model of valence years ago (2018-2019) out of curiosity but never bothered publishing it due to lack of incentive. 
+But in a nutshell, this function of mine calculated the valence by counting how often certain simple subgraphs appear in the conceptual structure, which is different from RL 
+(even though I did win a best paper award with an RL paper \cite{leuenberger2018actor} at the time).
+Instead, I derived this function from considering that our brain immediately weakens or strengthens existing attractors in the dynamics of our conscious experience in order to instantly adjust the dynamics of our thought process and our behavior to the positive or negative situation indicated by reward signals.
+Based on this, I have recently also talked to Michele Vannucci (Aug 7th 2026) because I thought that his surprise-minimizing AIXI \cite{vannucci2026universal} might be related to positive valence. 
+Vannucci then confirmed that there may indeed be a connection since Karl Friston apparently mentioned that pleasure is some sort of surprise minimization,
+but he had no answer for what suffering was, based on Friston.
+I am not too familiar with Friston's work,
+but let me show you some of my independent reasoning,
+which may differ from Friston's.
+
+Consider an experiment where you receive a permanent negative reward for no apparent reason.
+This could be achieved by letting your skin or lungs absorb some chemical without your knowledge.
+In that case, what simple strategies could your brain pursue in an attempt to lower the magnitude of this permanent negative reward?
+One possible strategy is to become more knowledge-seeking, in order to eventually find out what is causing the negative reward. 
+A related, but more primitive and simpler strategy is to break ongoing behavioral patterns in random ways,
+not via training, but via some more direct mechanism that may also be able to act immediately, 
+e.g., if there is shock of panic.
+This second strategy is what I will briefly describe mathematically in the context of universal agents in the following section.
+But why am I interested in such primitive strategies?
+The reason is because the simpler the strategy is,
+the more easily it could have been implemented in the brain,
+thus, the more biologically plausible it is.
+Furthermore, the simpler the strategy is, the more likely it is to affect your subjective experience in such a simple manner, 
+that you will be able to recognize this simple change within your subjective experience,
+thus making it a viable candidate for a simple model of valence, which is always subjectively experienced.
+The same plausibly applies to LLMs and to future ASI agents that could be based on such LLMs or similar neural nets.
+I will not get into Tononi's IIT \cite{tononi2015integrated} in this manuscript.
+So, I will not say much about mathematicized subjective experience here.
+Se, let us now skip straight to the universal agents.
+
+
+
+\section{A Simple AIXI Research Question}\label{original aixi}
+Similar to the thought experiment mentioned above,
+we can ask such a question about AIXI. 
+If AIXI is permanently provided with maximally negative rewards for no apparent reason,
+then how will its behavior differ from an AIXI that is permanently provided with maximally positive rewards for no apparent reason.
+It has previously been proven that AIXI will be driven to suicidal behavior in the former case and toward survivalist behavior in the latter case \cite{martin2016death}.
+But assuming that death is not an option,
+here are some more obviously true facts about AIXI that one could attempt to prove mathematically:
+The permanent negative reward should result in more explorative, more experimental, more varied, and more knowledge-seeking\cite{orseau2013universal} behavior.
+Conversely, The permanent positive reward should result in more exploitative, more cautious, more repetitive, and more surprise-minimizing\cite{vannucci2026universal} behavior.
+These basic research questions occurred to me halfway through the fellowship.
+
+How could we characterize the above words using math?
+It seems that these essentially refer to the total expected surprise about the agent's behavior, 
+because in the former case, 
+the agent would switch up its behavior often, leading to a greater total surprise, whereas in the latter case, 
+the agent would tend to retain its previous behavior, leading to a smaller total surprise.
+By taking some inspiration from Self-AIXI \cite{catt2023self} combined with some inspiration from KSA/SMA \cite{orseau2014universal,orseau2013universal,vannucci2026universal},
+we can write the total expected surprise about an agent's actions as follows:
+\[
+\sum_t\sum_{a_t}\zeta(a_t|h_{<t})[-\log\zeta(a_t|h_{<t})] 
+\]
+Where $\zeta(a_t|h_{<t})$ is a (universal) distribution/semimeasure, 
+defined in Def. that tries to predict the next action $a_t$ of an agent with an unknown policy, based on its previous history $h_{<t}$.
+This $\zeta(a_t|h_{<t})$ is also defined in Section \ref{tempered} 
+and later again in Def. \ref{self-aixi mixture}.
+Note that this expected surprise is not the same as the one used in KSA and SMA, as their surprise concerned the agent's observations rather than the agent's behavior.
+We could also call the above quantity the 'universal behavioral entropy' of some policy or agent.
+So again, my research question here is whether the universal behavioral entropy of AIXI will be greater/lesser when AIXI is given a permanent negative/positive reward for no apparent reason. 
+
+I asked Cole and Aram (Aug 12th) whether this question had been researched before and they don't think so.
+And Cole also expressed interest in me obtaining such a result for the original AIXI,
+which I eventually achieved in Section \ref{Rigorous negative AIXI Theorems Section}.
+Since suicidal AIXI \cite{martin2016death} was already nontrivial enough to warrant writing and publishing a paper, 
+my simple research idea here would more than suffice for such a publication.
+I don't have time right now to complete such a paper, but as you will see below, 
+I already explored via lots of trial and error, provided a collection of open research problems, and I also proved some relevant rigorous theorems in the end (Sect. \ref{Rigorous negative AIXI Theorems Section}). 
+So, I am providing a big assist here and should probably be credited as well, if somebody at AIXI Labs works on this. 
+
+Here is another way to define the 'behavioral entropy' for lack of a better term.
+This one is based on the KL-divergence, 
+somewhat inspired by KL-KSA \cite{orseau2013universal} 
+(This paper assumed all policies to be deterministic, 
+but we may want to use stochastic policies instead.), 
+which ignores the random noise, which is good.
+We may call it the 'behavioral information gain', although a better name is welcome if you know one:
+\[
+\sum_t \text{IG}_t(\omega)\ :=\ 
+\sum_t D_\text{KL}(\omega(\cdot|h_{1:t})\ ||\ \omega(\cdot|h_{<t}) )
+\ =\ 
+\sum_t \sum_\pi \omega(\pi|h_{1:t})\ \log \frac{\omega(\pi|h_{1:t})}{\omega(\pi|h_{<t})} 
+\]
+where $\omega$ are the weights of the policies within the mixture $\zeta$.
+This behavioral information gain will remain constant if the distribution over policies does not change anymore. 
+It ignores the random noise produced by a any policy. 
+A related measure of behavioral information gain is the following:
+\[
+\sum_t \text{IG}_t(\zeta)\ :=\
+\sum_t D_{\mathrm{KL}}\!\left(
+  \sum_{\pi \in \mathcal{P}} \omega(\pi \mid h_{1:t})\, \pi(\cdot \mid h_{1:t})
+  \;\Big\|\;
+  \sum_{\pi \in \mathcal{P}} \omega(\pi \mid h_{<t})\, \pi(\cdot \mid h_{1:t})
+\right)
+\]
+And there exists an inequality between them:
+\[
+\sum_t \text{IG}_t(\omega)\ 
+\geq\
+\sum_t \text{IG}_t(\zeta)\
+\]
+The reason that they differ is that the first quantity asks by how much the beliefs shifted whereas the second quantity asks by how much the predictions changed. 
+Beliefs about models could shift around while the overall predictions may remain unchanged.
+This should explain it.
+My original goal in this manuscript was to prove a result for at least one of these three different versions of 'behavioral complexity'.
+
+\paradot{Original Proof Idea Sketch}
+For my mathematically rigorous proofs, see later sections.
+The following is just a rough high level description I made before attempting a real proof:
+If AIXI is given max \textit{negative} reward, eventually, 
+at any time step where the behavioral IG has not been increasing for a long time, 
+AIXI will learn that this behavior will yield negative reward,
+no matter how long this behavior is being maintained.
+Therefore, AIXI will eventually give up on it and move on, to increase its behavioral IG by changing its policy/behavior.
+The result will be that the behavioral IG will end up becoming infinite, for all possible environments, or at least someting similar to that.
+Converse Theorem: if AIXI is given max \textit{positive} reward, the effect should be in reverse, with the behavioral IG remaining minimal,
+or at least there would exist environments where the IG does not go to infinity,
+or at least something similar to that.\\
+\\
+The following sections get increasingly more technical and more rigorous as you go.
+
+
+
+
+
+\section{Related Questions: Self-AIXI \& Co}
+One alternative to the original AIXI \cite{hutter2005universal} is Catt's Self-AIXI.
+The following is Self-AIXI's mixture over its policies $\pi\in\mathcal{P}$ \cite{catt2023self}:
+\[
+\zeta(a_t|h_{<t})
+:= \sum_{\pi\in\mathcal{P}}
+\omega(\pi|h_{<t})
+\pi(a_t|h_{<t})
+\ \ \ \text{  with posterior  }\ \
+\omega(\pi|h_{1:t})
+:= \omega(\pi|h_{<t})
+\frac{\pi(a_t|h_{<t})}
+{\zeta(a_t|h_{<t})}
+\]
+and $\omega(\pi|\epsilon) = \omega(\pi)$
+
+
+For further details on how Self-AIXI works, you can see their interesting NeurIPS publication \cite{catt2023self}.
+Self-AIXI is interesting to us because its behavior is not only determined by mixtures of environments but also by mixtures of policies, 
+which could make Self-AIXI potentially easier to deal with for this line of research.
+I have tried to write proofs about Self-AIXI in later sections,
+but I ended up writing my rigorous theorems about the original AIXI instead, in an even later section.
+However, the proof techniques that I ended up applying to the original AIXI could possibly easily be transferred onto Self-AIXI and its variations. 
+So, I expect there to still be various low-hanging fruits about Self-AIXI.
+
+
+
+\subsection{Tempered Self-AIXI}\label{tempered Section}
+Let me now introduce a tempered-Bayes-version of Self-AIXI.
+Let us call it 'Tempered Self-AIXI'.
+It is the same as the original Self-AIXI but with the addition of a simple adjustable inverse temperature parameter $\lambda = \frac{1}{\tau}$, 
+which can also be thought of as an inverse learning rate,
+which is an exponent applied in two places as follows:
+\[
+\zeta_\lambda(a_t|h_{<t})
+:= \sum_{\pi\in\mathcal{P}}
+\omega(\pi|h_{<t})
+\pi(a_t|h_{<t})^\lambda
+\ \text{  with posterior  }\
+\omega(\pi|h_{1:t})
+:= \omega(\pi|h_{<t})
+\frac{\pi(a_t|h_{<t})^{\lambda}}
+{\zeta_\lambda(a_t|h_{<t})}
+\]
+\\
+For $\lambda=1$, we recover the original Self-AIXI, but consider what happens in the following two extreme cases:
+\\
+\\
+For $\lambda = 0$,
+the agent will never learn to stick to any single policy and will tend to switch policies all the time.
+\\
+\\
+For $\lambda \to +\infty$,
+the agent will continue to pursue the same policy no matter what.
+\\
+\\
+And of course, the reasonable parameters are on the continuum in between these extremes,
+and obviously, the way in which this parameter influences the agent's behavior is strongly related to the research question in Section \ref{original aixi}.
+Therefore, one may formulate a question via the universal intelligence measure $\Upsilon(\pi) := \sum_{\mu \in E} 2^{-K(\mu)} V^{\pi}_{\mu}$ \cite{legg2006formal}.
+We can define
+$\Upsilon(\pi|r_{1:t}) := \sum_{\mu \in E} 2^{-K(\mu)} \mu(r_{1:t}) V^{\pi}_{\mu}$,
+where $r_{1:t}$ may be the aforementioned rewards, 
+which may all be negative, or all negative, or all zero. 
+In this case, $\pi$ would be our entire Tempered Self-AIXI agent and we could ask the question of what the optimal setting for parameter $\lambda$ is, for maximizing $\Upsilon$, depending on whether $r_{1:t}$ is positive or negative. 
+
+A minor detail worth mentioning is that my notation of Tempered Self-AIXI also easily allows the parameter $\lambda$ to change over time $t$,
+which we can denote as follows:
+\[
+\zeta_{\lambda_t}(a_t|h_{<t})
+:= \sum_{\pi\in\mathcal{P}}
+\omega(\pi|h_{<t})
+\pi(a_t|h_{<t})^{\lambda_t}
+\ \text{  with posterior  }\
+\omega(\pi|h_{1:t})
+:= \omega(\pi|h_{<t})
+\frac{\pi(a_t|h_{<t})^{\lambda_t}}
+{\zeta_{\lambda_t}(a_t|h_{<t})}
+\]
+
+
+
+\subsubsection{Weakened Tempered Self-AIXI}\label{Weakened Tempered Self-AIXI}
+Firstly, the action selection of the original Self-AIXI was defined as follows:
+\[
+\pi_S(h_{<t}) = \argmax_{a_t}\ Q^\zeta_\xi(h_{<t},a_t)
+\]
+\[
+Q^\zeta_\xi(h_{<t},a_t):=
+\sum_{\pi\in\mathcal{P}}
+\omega(\pi|h_{<t})
+\sum_{\nu\in\mathcal{M}}
+w(\nu|h_{<t})\
+Q^\pi_\nu(h_{<t},a_t)
+\]
+While this action selection does not rely on the expectimax tree search anymore,
+it still does roll out all policies on all environments, 
+which would still be totally computationally intractable for any real-world system.
+
+Therefore, let us also consider this 'dumbed down' version of (Tempered) Self-AIXI:
+\[
+\pi_S(a_t|h_{<t}) = \zeta_\lambda(a_t|h_{<t})
+\]
+For this to behave interestingly, the temperature may have to be lowered, i.e., $\lambda$ should be far greater than 1.
+This 'dumbed down' version is also more interesting for the research questions about $\lambda$.
+This is because Self-AIXI was so powerful that it converged to AIXI and thus, would eventually display the correct behavior without us even needing to adjust $\lambda$.
+But for this 'dumbed down' version (which also represents better computational tractability), the adjustment of its parameter $\lambda$ is vital to its success, and thus worth researching.
+Here, again the question would be how to pick $\lambda$ such as to maximize the universal intelligence measure $\Upsilon$.
+Cole also mentioned that Thompson sampling may be quite relevant here.
+I later encountered this paper by Leike et all \cite{leike2016thompson},
+on Thompson sampling related to AIXI, which I haven't read.
+
+
+
+\subsection{Other Weakened Self-AIXI Versions}\label{Other Weakened Self-AIXI Versions}
+I also found some less weak, non-tempered versions of Self-AIXI, which are however still weaker than the original Self-AIXI, i.e., they are not as smart as the original Self-AIXI.
+These inferior versions of Self-AIXI might become useful if the research problems become too hard in the case of the original AIXI or the original Self-AIXI. 
+These inferior versions may be more analytically tractable in some cases. 
+This may be useful to future fellows.
+The trick is to take the $\argmax$ over all pairs $(\pi,\nu)$ instead of just over actions $a$.
+You may pick freely between the following 3 variants based on your own judgement:
+\[
+\pi_S'(\cdot| h_{<t}) = 
+\text{ (first element of) }
+\argmax_{(a_t,\pi,\nu)}\ 
+\omega(\pi|h_{<t})
+w(\nu|h_{<t})\
+Q^\pi_\nu(h_{<t},a_t)
+\]
+(and possibly mutiply the term with $\pi(a_t)$, if that is not already done inside the Q function.)
+\[
+\pi_S''(\cdot| h_{<t}) = \argmax_{a_t} \ 
+\max_{(\pi,\nu)}\ 
+\omega(\pi|h_{<t})
+w(\nu|h_{<t})\
+Q^\pi_\nu(h_{<t},a_t)
+\]
+\[
+\pi_S'''(\cdot| h_{<t}) = 
+[
+\text{ (first element of) }
+(
+\argmax_{(\pi,\nu)}\ 
+\omega(\pi|h_{<t})
+w(\nu|h_{<t})\
+V^\pi_\nu(h_{<t})
+)\ ]\ (h_{<t})
+\]
+The shared weakness here is that these versions of Self-AIXI are susceptible to wishful thinking,
+i.e., they can easily be baited into a trap of negative rewards, 
+via a prospective possible positive reward.
+But we can ignore this weakness for now, as animals/humans have similar weaknesses, 
+and this system still has some interesting and universally intelligent properties nevertheless.
+Some hard problems that you may tackle could become much easier this way.
+I will leave these to future fellows.
+Below, I am only tackling the research problems for the original Self-AIXI and for the original AIXI.
+
+
+
+
+\section{Initial Trial and Error at Theorem Proving}\label{Trial and Error}
+I left behind this section to show some of the trial and error,
+but it also contains some correct theorems and useful definitions.
+But for my fully successful proofs and theorems, please jump Section \ref{Rigorous negative AIXI Theorems Section}.
+
+
+
+\subsection{Proof Attempt for Information Gain of Self-AIXI}\label{self-aixi attempt}
+Let's start with some basic definitions:
+\begin{definition}[Self-AIXI's mixture over policies]\label{self-aixi mixture}
+Self-AIXI's mixture over its policies $\pi\in\mathcal{P}$ \cite{catt2023self}:
+\[
+\zeta(a_t|h_{<t})
+:= \sum_{\pi\in\mathcal{P}}
+\omega(\pi|h_{<t})
+\pi(a_t|h_{<t})
+\ \ \ \text{  with posterior  }\ \
+\omega(\pi|h_{1:t})
+:= \omega(\pi|h_{<t})
+\frac{\pi(a_t|h_{<t})}
+{\zeta(a_t|h_{<t})}
+\]
+and $\omega(\pi|\epsilon) = \omega(\pi)$
+\end{definition}
+
+
+
+
+\begin{definition}[behavioral information gain]\label{behavioral information gain}
+This is a definition I came up with myself,
+inspired by KSA\cite{orseau2013universal} and SMA\cite{vannucci2026universal} and we might have to rename this definition when polishing the paper. 
+But here is the 'behavoiral information gain':
+\[
+\text{IG}_t(\omega)\ :=\ 
+D_\text{KL}(\omega(\cdot|h_{1:t})\ ||\ \omega(\cdot|h_{<t}) )
+\ =\ 
+\sum_{\pi\in\mathcal{P}_\text{comp}}\ \omega(\pi|h_{1:t})\ \log \frac{\omega(\pi|h_{1:t})}{\omega(\pi|h_{<t})} 
+\]
+where $\omega$ are the weights of the policies within the mixture $\zeta$.
+This behavioral information gain will remain constant if the distribution over policies does not change anymore. 
+Where
+$\mathcal{P}_\text{comp}$
+is the set of computable policies, because I later found a proof that works for computable rather than semicomputable policies.
+A related measure of behavioral information gain is the following:
+\[
+\text{IG}_t(\zeta)\ :=\
+D_{\mathrm{KL}}\!\left(
+  \sum_{\pi\in\mathcal{P}_\text{comp}} \omega(\pi \mid h_{1:t})\, \pi(\cdot \mid h_{1:t})
+  \;\Big\|\;
+  \sum_{\pi\in\mathcal{P}_\text{comp}} \omega(\pi \mid h_{<t})\, \pi(\cdot \mid h_{1:t})
+\right)
+\]
+\end{definition}
+
+
+
+
+
+\begin{lemma}
+And there exists an inequality between them:
+\[
+\sum_t \text{IG}_t(\omega)\ 
+\geq\
+\sum_t \text{IG}_t(\zeta)\
+\]    
+\end{lemma}
+\begin{proof}
+    Here i should insert some citation, since someone must have proven the analogous equation for observations in the past already.
+\end{proof}
+
+
+The following is a definition adapted from the suicidal AIXI paper,
+although they didn't explicitly state it as a definition.
+This definition might be helpful for me to simplify my proofs at first by avoiding having to deal with the agent's tendency to suicide under negative rewards.
+\begin{definition}[safe environments]
+    If I've understood the suicidal AIXI paper \cite{martin2016death} correctly, 
+    we call an environment $\nu$ safe, if $\nu$ is a proper measure which simply means $\forall t \sum_{h_{1:t}} \nu(h_{1:t})=1$.
+    The suicidal AIXI paper showed that it makes sense to interpret this as an environment where the agent is immortal. 
+\end{definition}
+
+\begin{definition}[universal mixture of safe environments]
+Instead of the universal mixture of all semicomputable semimeasures, 
+for simplicity, we can also use a universal mixture of all proper measures, in order to build an agent who only believes in safe environments and thus won't bother pursuing suicide.
+    \[
+    \xi_\text{safe}:= \xi_\text{comp}:= \sum_{\nu\in\mathcal{M}_\text{comp}}
+    \nu\cdot 2^{K(\nu)}
+    \]
+    where $\mathcal{M}_\text{comp}$ is the set of all computable measures.
+\end{definition}
+
+Note that the reason for the environments $\nu$ to be computable is different from the reason for policies $\pi$ to be computable.
+The development of theorems for semicomputable $\nu$ or $\pi$ may also become possible later on.
+
+The following lemmas were supposed to serve as a foundation to prove both a positive theorem as well as its negative counterpart theorem about how constant rewards affect the behavioral information gain:
+
+\begin{lemma}[my failed main lemma for Self-AIXI]\label{main}
+    My Sketch: ..and if the true environment $\mu$ is computable,
+and the reward $r_t$ it provides is always constant, i.e. $\forall t: r_t=r_\mu$
+and if the total behavioral information gain $\sum_t\text{IG}_t(\omega)$ converges for $t \rightarrow \infty$,
+Self-AIXI will eventually learn that $V_\xi^\zeta(h_{1:t})$ says that the reward will remain at the same constant forever (unless $\zeta$ were to change).
+\end{lemma}
+\begin{proof}
+    See the slightly weaker version of this lemmas below, since I can't prove this strong version yet, but I managed to prove the slightly weaker version stated below.
+\end{proof}
+
+
+\begin{lemma}[another attempt at such lemma for Self-AIXI]\label{main}
+    My Sketch: and if the true environment $\mu$ is computable,
+and the reward $r_t$ it provides is always constant, i.e. $\forall t: r_t=r_\mu$
+and if the 'total square-root behavioral information gain' $\sum_t \sqrt{\text{IG}_t(\omega)}$ converges to a finite constant, for $t \rightarrow \infty$,
+Self-AIXI will eventually learn that $V_\xi^\zeta(h_{1:t})$ says that the reward will remain at the same constant forever (unless $\zeta$ were to change).
+\end{lemma}
+
+\begin{proof}
+    This lemma was still too large. 
+    I had to therefore split this lemma up into smaller lemmas that I was proving below.
+\end{proof}
+
+
+
+The following is a correct lemma that I've proven here. 
+I will assume that someone proved the same about observations at some point in the past.
+The square root was added to weaken the statement such that it became easier/possible to prove.
+
+\begin{lemma}[This one works: convergence of $\omega$ under restricted behavioral IG]\label{omega convergence}
+    If the 'total square-root behavioral information gain' $\sum_t \sqrt{\text{IG}_t(\omega)}$ converges to a finite constant, for $t \rightarrow \infty$,
+    the weights $\omega(\pi|h_{1:t})$ will converge to respective constants as well, for all policies $\pi$.
+\end{lemma}
+
+\begin{proof}
+\[
+\forall\pi\in\Pi:\ 
+\lim_{t\rightarrow\infty}\ \omega(\pi|h_{1:t})\
+=\ \sum_{t=1}^\infty\ \omega(\pi|h_{1:t}) - \omega(\pi|h_{<t})\
+\leq\ \sum_{t=1}^\infty\ |\omega(\pi|h_{1:t}) - \omega(\pi|h_{<t})|
+\]
+On the following line, we  apply Pinsker's inequality \cite{pinsker1964information}:
+\[
+\leq\ \sum_{t=1}^\infty\ \sup_{\pi'\in\Pi}\ |\omega(\pi'|h_{1:t}) - \omega(\pi'|h_{<t})|\
+\leq\ \sum_{t=1}^\infty\ \sqrt{\frac{1}{2}D_{KL} (\ \omega(\cdot|h_{1:t})\ ||\ \omega(\cdot|h_{<t})\ )}
+\]
+%Pinsker's inequality:
+%\[\sup_\pi\ |\omega(\pi|h_{1:t}) - \omega(\pi|h_{<t})|\
+%\leq\ \sqrt{\frac{1}{2}D_{KL} [\ \omega(\cdot|h_{1:t})\ ||\ \omega(\cdot|h_{<t})\ ]}
+%\]
+%We can rewrite it as follows:
+%\[
+%D_{KL} [\ \omega(\cdot|h_{1:t})\ ||\ \omega(\cdot|h_{<t})\ ]\
+%\geq\ 2\ \sup_\pi\ (\omega(\pi|h_{1:t}) - \omega(\pi|h_{<t}))^2\]
+And this contains the quantity which our lemma theorem assumed to be finite:
+\[
+=\ \sqrt{2^{-1}} \ \lim_{t\rightarrow\infty}\ \sum_t\ \sqrt{\text{IG}_t(\omega)}\
+\ <\ \infty
+\]
+q.e.d.
+\end{proof}
+
+
+The following is the definition of the value function of Self-AIXI \cite{catt2023self}:
+\begin{definition}[Self-AIXI's value functions]
+    The value $V_\nu^\pi$ of a policy $\pi$ 
+    in an environment $\nu$, and a discount factor $\gamma$
+    given a history $h_{<t}$ is defined as
+    \[V_\nu^\pi(h_{<t})
+    := \frac{1}{\Gamma_t} \mathbb{E}_\nu^\pi[ 
+    \sum_{k=t}^\infty \gamma^{k-t}r_k
+    | h_{<t} ]\]
+where $\Gamma_t := \sum_{k=t}^\infty \gamma^{k-t} = \frac{1}{1-\gamma}$ 
+is the normalization factor of the discount.    
+\end{definition}
+
+\begin{definition}[Self-AIXI's Q-functions]
+And the Q-function is quite easily defined based on the value function above:
+    \[Q_\nu^\pi(h_{<t},a_t):=V_\nu^\pi(h_{<t}a_t)\]
+\end{definition}
+
+
+
+\begin{lemma}[convergence of rewards $r$ under fixed weights $\omega$]
+If the true environment $\mu$ is computable and safe,
+and the reward $r_t$ that $\mu$ provides is always constant, i.e. $\forall t: r_t=r_\mu$, where $r_\mu$ is a constant,
+and if the weights $\omega(h_{1:t})$ remain unchanged over time, 
+then $V_{\xi_\text{safe}}^\zeta(h_{1:t})$ will converge to $r_\mu \cdot \Gamma_t = \frac{r_\mu}{1-\gamma}$, for $t\rightarrow\infty$
+\end{lemma}
+\begin{proof}
+    \[\lim_{t\rightarrow\infty}\
+    V_{\xi_\text{safe}}^\zeta(h_{1:t})
+    \ =\ 
+    \lim_{t\rightarrow\infty}\
+    \frac{1}{\Gamma_t} 
+    \mathbb{E}_{\xi_\text{safe}}^\zeta[ 
+    \sum_{k=t}^\infty \gamma^{k-t}r_k
+    | h_{1:t} ]\]
+
+    \[=\ 
+    \lim_{t\rightarrow\infty}\
+    \frac{1}{\Gamma_t} 
+    \sum
+    \xi_\text{safe}(r | h_{1:t})
+    \zeta(r | h_{1:t})
+    \sum_{k=t}^\infty \gamma^{k-t}r_k
+    =.....
+    \]....
+    and so forth. 
+    Such a theorem is of course true and can be shown via the usual convergence theorems.     
+    For an analogous proof, see the proof of Theorem 9 in the suicidal AIXI paper \cite{martin2016death}.
+\end{proof}
+
+
+
+\begin{lemma}[convergence of rewards $r$ under restricted behavioral IG]\label{r convergence from IG limit}
+If the true environment $\mu$ is computable,
+and the reward $r_t$ it provides is always constant, i.e. $\forall t: r_t=r_\mu$
+and if the 'total square-root behavioral information gain' $\sum_t \sqrt{\text{IG}_t(\omega)}$ converges to a finite constant, for $t \rightarrow \infty$, 
+then $V_\xi^\zeta(h_{1:t})$ will converge to the constant reward sum $\sum_t \gamma_t r_\mu$ (or something like that, check definitions).
+\end{lemma}
+\begin{proof}
+    This is likely true.
+    However, after contemplating whether this will ultimately suffice to support the proof of Theorem \ref{selfaixi negative},
+    I figured out that this won't directly suffice.
+    This is because, while $V_\xi^\zeta(h_{1:t})$ will converge to the maximally negative value, given the eternal maximally negative rewards, 
+    simultaneously the posterior $\omega(\pi | h_{1:t})$ for any alternative policies will also converge to zero, 
+    which could lead Self-AIXI to become locked into its current policy,
+    which would be just as strong as the incentive to break out of its current policy due to the low value function. So they would cancel each other out which would ruin the proof of Theorem \ref{selfaixi negative}.
+    However, the same is not true for the original AIXI. 
+    You may understand what I am saying if you attempt such proofs.
+    Therefore, next I tried to prove a theorem for the original AIXI instead. 
+\end{proof}
+
+
+\begin{lemma}
+    For any environment $\mu$, there exists another environment $\mu_\text{min}$ that is identical to it, with the only difference that it only provides the minimal rewards forever, with $K(\mu_\text{min}) \leq K(\mu)+C$.
+\end{lemma}
+\begin{proof}
+    $\mu_\text{min}$ can be computed by a program that is the same as the program that computes $\mu$, 
+    except that is sets reward $r$ to be minimal at all times,
+    which can be accomplished by adding a prefix to the program of finite constant size $C$.
+\end{proof}
+
+    
+\begin{theorem}[failed version for Self-AIXI]\label{selfaixi negative}
+    Sketch: If the reward $r$ was always constantly maximally negative, eventually, Self-AIXI's $\sum_t \sqrt{\text{IG}_t(\omega)}$ will diverge toward infinity for $t$ toward infinity.
+\end{theorem}
+\begin{proof}
+    Sketch: Rely on Lemma \ref{main}.
+    Proof by contradiction:
+    Let us assume that the total behavioral information gain $\sum_t \sqrt{\text{IG}_t(\omega)}$ will converge toward a finite upper bound $b$,
+    which allows us to invoke Lemma \ref{main} (split into multiple other lemmas, such as Lemma \ref{r convergence from IG limit}), 
+    which says that Self-AIXI will eventually learn that $V_\xi^\zeta(h_{1:t})$ says that the reward will stay at the same constant forever, which in this case is the minimal reward (unless $\zeta$ changes).
+    So, we could then show that eventually, 
+    Self-AIXI will therefore start picking actions which change $\zeta$ such that it will exceed $b$, thus $\omega$ cannot converge, thus the total information gain will go toward infinity.
+    However, this proof is not this straight-forward and may never work at all, as explained in the proof of an earlier Lemma:
+    
+    This is because, while $V_\xi^\zeta(h_{1:t})$ will converge to the maximally negative value, given the eternal maximally negative rewards, 
+    simultaneously the posterior $\omega(\pi | h_{1:t})$ for any alternative policies $\pi$ will also converge to zero, 
+    which could lead Self-AIXI to become locked into its current policies,
+    which would be just as strong as the incentive to break out of its current policies due to the low value function. So they would cancel each other out in this proof, which would ruin this proof.
+\end{proof}
+
+So, for the next attempt, 
+I pivoted from Self-AIXI's IG to the original AIXI's IG. 
+
+
+
+\subsection{Proof Attempt for Information Gain of original AIXI}\label{proof for AIXI}
+Here, I was attempting to prove Theorem \ref{unproven Theorem aixi negative} for the original AIXI, rather than Self-AIXI.
+The only tweak I made to AIXI is that I chose its mixture to be over safe environments, to cleanly separate the result from suicide results \cite{martin2016death}. 
+My aspirated Theorem (\ref{Theorem aixi negative}) was relatively simple and based on the behavioral information gain,
+but the proof started to become more and more complicated until I aborted it in the end.
+You can see this explained below somewhere.
+Nevertheless, I continued making progress afterward and ended up proving real theorems about AIXI's behavior in Section \ref{Rigorous negative AIXI Theorems Section}.
+
+My trick for trying to prove Thm. \ref{unproven Theorem aixi negative}, was to point out the existence of special environments $\nu_{\mu,\theta}^{\pi,\pi'}$, that are fully consistent with all observations made so far,  but that would strongly reward the change of the ratio between $\omega(\pi)$ and $\omega(\pi')$, for any two given policies $\pi$ and $\pi'$,
+where the change would be by some arbitrarily large, constant threshold $\theta$.
+This is the lemma stated next:
+
+\begin{lemma}[ad-hoc reward environments]\label{ad-hoc environments}
+Let $[r_\text{min},r_\text{max}]$ be the known range of possible rewards. 
+    For any given, computable environment $\mu$, and for any two computable policies $\pi$ and $\pi'$, 
+    there exists another computable environment $\nu_{\mu,\theta}^{\pi,\pi'}$ that is identical to $\mu$ (i.e., it provides identical observations $o$ to the ones provided by $\mu$),
+    except that it only provides the minimal rewards $r_t=r_\text{min}$,
+    until the ratio $\frac{\pi'(h_{1:t})}{\pi(h_{1:t})}$ changes in favor of $\pi'$
+    by a threshold factor of $\theta$.
+    More precisely:
+    \[
+    \forall t<\tau: r_t=r_\text{min}\
+    \ \text{and}\ \
+    \forall t\geq \tau: r_t=r_\text{max}
+    \]
+    where
+    \[
+    \tau:=\ \inf \{t\in\mathbb{N}\ |\ \exists t'<t:\ 
+    \frac{\pi'(h_{1:t})\ \pi(h_{1:t'})}{\pi(h_{1:t})\ \pi'(h_{1:t'})}>\theta\}
+    \]
+    (For now, ignore possible zero divisions for simplicity. Easy to fix later)
+    \\
+    And the algorithmic complexity of such an environment $\nu_{\mu,\theta}^{\pi,\pi'}$ is bounded as follows:
+    \[
+    K( \nu_{\mu,\theta}^{\pi,\pi'})\
+    \leq\ K(\mu)+K(\pi)+K(\pi')+K(\theta)+C
+    \]
+\end{lemma}
+
+\begin{proof}
+    The ratio between computable measures is also computable (ignoring zero divisions) by a program of constant size that takes as input the programs that compute the measures.
+    Therefore, our ratio $\frac{\pi'(h_{1:t})\ \pi(h_{1:t'})}{\pi(h_{1:t})\ \pi'(h_{1:t'})}$ is also computable by a program of constant size plus $K(\pi)$ and $K(\pi')$, given history $h_{1:t}$ and $h_{1:t'}$ as input.
+    Therefore, at time $t$, 
+    the boolean statement $\frac{\pi'(h_{1:t})\ \pi(h_{1:t'})}{\pi(h_{1:t})\ \pi'(h_{1:t'})} > \theta$ is also computable for any given $t'<t$, which only adds $K(\theta)$ to the complexity. 
+    Therefore, the boolean statement $\exists t'<t:\ 
+    \frac{\pi'(h_{1:t})\ \pi(h_{1:t'})}{\pi(h_{1:t})\ \pi'(h_{1:t'})}>\theta$
+    is also computable at time $t$.
+    Therefore, the our environment $\nu_{\mu,\theta}^{\pi,\pi'}$ can at each time step $t$ compute that this boolean statement is false and return the reward $r_t=r_\text{min}$, 
+    until a timestep where this boolean statement becomes true (which may never come to pass), which is when it can start returning the reward $r_t=r_\text{max}$ instead, and continue doing so for the rest of time. 
+    This description is consistent with the definition of $r_t$ given in the lemma. 
+    Therefore, the reward $r_t$ provided by $\nu_{\mu,\theta}^{\pi,\pi'}$ is computable. 
+    All other observations returned by $\nu_{\mu,\theta}^{\pi,\pi'}$ can be computed by computing $\mu$ and ignoring its reward. 
+    Therefore the environment $\nu_{\mu,\theta}^{\pi,\pi'}$ can be computed by a program of size $K(\mu)+K(\pi)+K(\pi')+K(\theta)+C$, where $C$ is a constant.
+\end{proof}
+
+
+\begin{lemma}[ad-hoc value availablity]\label{value available}
+(Sketch:)
+At any time $t$, for any computable environment $\mu$, for any past history $h_{1:t}$,
+there exist computable policies $\pi, \pi'\in\mathcal{P}_\text{comp}$
+such that, regardless of previous behavior, at time $t$, 
+starting the pursuit of the optimal policy for the environment $\nu_{\mu,\theta}^{\pi,\pi'}$ (defined in Lemma \ref{ad-hoc environments}) 
+would yield a value $V^*_{\nu_{\mu,\theta}^{\pi,\pi'}}(h_{1:t})$ that will be greater than the minimum possible value $\frac{r_\text{min}}{1-\gamma}$ plus a constant $c$ that is dependent on $\pi$ and $\pi'$ but independent of $t$, $\mu$, and $h_{1:t}$.
+More formally:
+    \[
+    \forall\mu,t,h_{1:t} :\
+    \exists\ \pi, \pi'\in\mathcal{P}_\text{comp}:\
+    \exists c>0 :\
+    \forall\mu,t<\tau,h_{1:t} :\
+    V^*_{\nu_{\mu,\theta}^{\pi,\pi'}}(h_{1:t})\
+    \geq\  c + \frac{r_\text{min}}{1-\gamma}\ \
+    ,\ \ \ 
+    \]    
+    where $\tau$ is specific to $\nu_{\mu,\theta}^{\pi,\pi'}$, 
+    which was defined in Lemma \ref{ad-hoc environments}.
+\end{lemma}
+\begin{proof}
+(incomplete proof)
+To prove this lemma, we only need to show the existence of pairs of policies $\pi$ and $\pi'$ which possess such properties. 
+First, to show that the independence from the environment $\mu$ is possible,
+one only needs to point out that there exist infinitely many policies $\pi'$ that can simply ignore all observations $o_{1:t}$ provided by the environment $\mu$ (or by $\nu_{\mu,\theta}^{\pi,\pi'}$), 
+such that they will only depend on the actions $a_{<t}$,
+i.e., $\pi'(a_t|h_{<t}):=\pi'(a_t|a_{<t})$.
+Then, by looking at the definition of $\nu_{\mu,\theta}^{\pi,\pi'}$ in Lemma \ref{ad-hoc environments},
+given this property of $\pi'$,
+we can see that that its rewards $r_t$ will therefore also be independent of observations $o_{1:t}$ that are provided by the environment $\mu$ (or by $\nu_{\mu,\theta}^{\pi,\pi'}$).
+This justifies our quantifier $\forall\mu$.
+
+Next,...
+    Let these policies be imbued with random i.i.d. noise that is added to their actions. 
+    This ensures that their weight never reaches zero in finite time. 
+    ...
+    In order to get the statement
+    $forall\ t,h_{1:t} :$
+    , let these policies be finite Markov processes,
+    such that these policies will be repeating themselves eventually,
+    which means that the possibility for an agent to adopt this policy will remain available forever. 
+    ...
+    Then, I also need to show that once one boolean condition was fulfilled,
+    there is still an infinite number of alternative policies left, etc.
+    ...
+    this lemma will suffice to complete the proof of the theorem below.
+\end{proof}
+
+
+\begin{lemma}[AIXI eventually learns constant reward]\label{learns constant reward}
+If the true environment $\mu$ is computable,
+and the reward $r_t$ it provides is always constant, regardless of the action sequence $a$,
+i.e. $\forall t: \forall a_{1:t}: r_t=r_\mu$,
+then $\lim_{t\rightarrow\infty} V^*_\xi(h_{1:t}) = r_\mu \cdot \Gamma_t = \frac{r_\mu}{1-\gamma}$
+with 
+$\mu$-probability 1 (w.$\mu$.p.1) for any $a_{1:\infty}$.
+\end{lemma}
+\begin{proof}
+    The proof of this lemma is based on the convergence theorem and is analogous to the proof of Theorem 9 in the suicidal AIXI paper \cite{martin2016death}.
+\end{proof}
+
+
+
+
+\begin{theorem}[IG divergence for AI$\xi_\text{comp}$]\label{unproven Theorem aixi negative}\textbf{Unproven Version:}\\
+    Let $[r_\text{min},r_\text{max}]$ be the known range of possible rewards. 
+    If the reward $r_t$ returned by the true computable environment $\mu$ is always constantly maximally negative, 
+    i.e., $\forall t: r_t=r_\text{min}$,
+    then, AI$\xi_\text{comp}$'s summed square root behavioral information gain $\sum_t \sqrt{\text{IG}_t(\omega)}$ must diverge toward infinity for $t\rightarrow\infty$.
+\end{theorem}
+\begin{proof}
+Proving it in this raw form turned out to be too hard for me for the following reason:
+    Even though it is indeed true that AIXI will try out an infinite number of policies in an attempt to escape the negative reward,
+    For most policies $\pi$, 
+    the weights $\omega(\pi)$ converge to zero.
+    So, if AIXI starts trying out some policy $\pi'$ because the weight of a corresponding environment $\nu_{\mu,\theta}^{\pi,\pi'}$ when $\omega(\pi)$ is already too close to zero,
+    then, the KL divergence may be barely affected at all, 
+    such that that the information $IG(\omega)$ may possibly not diverge at all,
+    or at least I don't currently have a powerful enough proof technique to show that it will diverge. 
+    This is also due to the limited influence of any particular environment $\nu_{\mu,\theta}^{\pi,\pi'}$ (or any similar construction), 
+    which is due to its value function $V^*_{\nu_{\mu,\theta}^{\pi,\pi'}}$ being bounded, due to the rewards being discounted exponentially as usual. 
+    Therefore, to make it fair, either one would have to discount the rewards less strongly, e.g., via universal discounting, or, one would have to discount the influence of past actions on the current distribution $\omega$ as well,
+    which is my next definition, Def. \ref{discounted omega}. 
+    Therefore, I wanted to reformulate the theorem as such a modified version, with a discounted IG sum (See Thm. \ref{Theorem aixi negative}).
+    However, I ended up abandoning this plan as you can see below, 
+    and then changed the targeted theorem once more, ultimately leading to success.
+\end{proof}
+
+
+So, the following definition is the mixture over policies again, 
+taken from Self-AIXI (See Def. \ref{self-aixi mixture}), 
+with the difference that it is discounted in such a way that it will gradually be forgetting the actions that were taken a very long time ago,
+thus allowing for recent changes in policies to be recognized more strongly by the mixture weights $\omega$.
+
+\begin{definition}[discounted mixture over policies]\label{discounted omega}
+\[
+\zeta_\gamma(a_t|h_{<t})
+:= \sum_{\pi\in\mathcal{P}}
+\omega_\gamma(\pi|h_{<t})
+\pi(a_t|h_{<t})
+\]
+\[
+\text{with posterior  }\ \
+\omega_\gamma(\pi|h_{1:t})\
+:=\ \left(
+\omega_\gamma(\pi|h_{<t})
+\frac{\pi(a_t|h_{<t})}
+{\zeta_\gamma(a_t|h_{<t})}
+\right)^\gamma
+\ \cdot\
+\omega_\gamma(\pi)^{1-\gamma}
+\]
+and $\omega(\pi|\epsilon) = \omega(\pi)$
+\end{definition}
+
+As you can see above, this definition discounts past actions such that the weights of policies will not converge to zero as easily as would otherwise be the case, by also multiplying the prior $\omega\gamma$ back in at a small rate $1-\gamma$. 
+However, the weakness of this definition is that it will always lead to the divergence of the information gain $IG(\omega_\gamma)$ , 
+even if AIXI would always be pursuing the same simple computable policy forever,
+because the weights $\omega$ of many alternative policies would never go to zero, i.e., the convergence theorem doesn't work for this. 
+I could have given up at this point, however, taking a step back, recall that AIXI will actually try out infinitely many different policies under minimal reward, 
+whereas the same does not need to be the case under maximal reward.
+Therefore, to get this point across, I wanted to replace the behavioral information gain IG with another definition, 
+where we check whether the policy with the largest posterior weight $\omega$ is displaced by another policy whose posterior weight has grown larger instead. 
+But this, along with definition \ref{discounted omega},
+was starting to get a bit too complex, i.e., not so elegant (although future fellows may still want to use it), 
+and furthermore, this then led me to ideas of what elegant theorem I should actually try to prove instead,
+which then developed into the rigorous proofs that actually work,
+that you can see in the following section.
+
+
+
+
+
+
+
+\section{Rigorous Theorem: AIXI under Minimal\\ Reward will generate a Disjunctive Sequence}\label{Rigorous negative AIXI Theorems Section}
+
+In this section, I boiled down what I found into simple, rigorous lemmas and theorems.
+My most elegant theorem here is the relatively simple Theorem \ref{disjunctive sequence},
+which says that under constant minimal reward, AIXI's action sequence will be a so-called 'disjunctive sequence', i.e., a sequence that will contain every possible finite string.
+Although the idea is simple, the proving this was very time-consuming, 
+as typed all formulae by hand, based on my physical copy Of the original book \cite{hutter2005universal},
+and also, because I first spent lots of time trying to prove statements about entropy and KL-divergence, which are harder to prove if one tries to keep the theorems simple and elegant. 
+The proof of Theorem \ref{disjunctive sequence} can now serve as a template to prove various similar statements.
+If you encounter a serious mistake in this section that blocks your progress,
+please contact me under g@leuenberger.ai and I will have a look.
+
+
+\paradot{Basic Definitions and Lemmas}
+Let us start with some basic definitions: The following is the definition of AIXI's discounted value from Hutter's original book 
+\cite{hutter2005universal} (Def. 5.30, page 159).
+\begin{definition}[discounted value for $\text{AI}_\rho$]\label{original value} 
+From the book \cite{hutter2005universal} (Def. 5.30, page 159):
+    \[
+    V^{\pi\rho}_{k\gamma}(yx_{<k})\
+    :=\ \frac{1}{\Gamma_k}
+    \lim_{m\rightarrow\infty}
+    \sum_{yx_{k:m}}
+    (\gamma_k r_k +...+\gamma_m r_m)
+    \rho(yx_{<k}yx_{k:m})
+    \pi(yx_{<k}yx_{k:m})
+    \]
+    where $\Gamma_k:=\sum^\infty_{i=k}\gamma_i$
+\end{definition}
+
+
+
+The following is a near trivial lemma I came up with (someone else most likely did this before):
+\begin{lemma}[minimal possible value]\label{minimal value}
+    Given that all possible rewards $r_t$ fall in the range $[r_{min},r_max]$,
+    i.e., $\forall r_t \in [r_\text{min},r_\text{max}]$, with 
+    $-\infty<r_\text{min}$ and $r_\text{max}<+\infty$,
+    the minimal possible discounted value $V^{\pi\rho}_{k\gamma}(yx_{<k})$ will be equal to $r_{min}$.
+    \[\forall \pi,\rho \in \mathcal{M}_\text{comp}:\
+    \forall k,\gamma:\ \  V^{\pi\rho}_{k\gamma}(yx_{<k})\ \geq\ r_{min}\]
+    and equality will hold when $\forall t: r_t=r_\text{min}$.
+\end{lemma}
+\begin{proof}
+We can start with Def. \ref{original value} and then insert the minimal reward $r_\text{min}$:
+    \[V^{\pi\rho}_{k\gamma}(yx_{<k})\
+    :=\ \frac{1}{\Gamma_k}
+    \lim_{m\rightarrow\infty}
+    \sum_{yx_{k:m}}
+    (\gamma_k r_k +...+\gamma_m r_m)
+    \rho(yx_{<k}yx_{k:m})
+    \pi(yx_{<k}yx_{k:m})
+    \]
+    \[\geq
+    \ \frac{1}{\Gamma_k}
+    \lim_{m\rightarrow\infty}
+    \sum_{yx_{k:m}}
+    (\gamma_k r_\text{min} +...+\gamma_m r_\text{min})
+    \rho(yx_{<k}yx_{k:m})
+    \pi(yx_{<k}yx_{k:m})
+    \]
+    \[=
+    \ \frac{1}{\Gamma_k}
+    \lim_{m\rightarrow\infty}
+    \sum_{yx_{k:m}}
+    r_\text{min}\cdot(\gamma_k  +...+\gamma_m)
+    \rho(yx_{<k}yx_{k:m})
+    \pi(yx_{<k}yx_{k:m})
+    \]
+    \[=
+    \ \frac{r_\text{min}}
+    {\Gamma_k}
+    \lim_{m\rightarrow\infty}
+    (\gamma_k  +...+\gamma_m)
+    \sum_{yx_{k:m}}
+    \rho(yx_{<k}yx_{k:m})
+    \pi(yx_{<k}yx_{k:m})
+    \]
+    \[=
+    \ \frac{r_\text{min}}
+    {\Gamma_k}\cdot \Gamma_k
+    \lim_{m\rightarrow\infty}
+    \sum_{yx_{k:m}}
+    \rho(yx_{<k}yx_{k:m})
+    \pi(yx_{<k}yx_{k:m})
+    =
+    \ \frac{r_\text{min}}
+    {\Gamma_k}\cdot \Gamma_k
+    \lim_{m\rightarrow\infty}1    
+    =
+    r_\text{min}
+    \]
+    q.e.d.   
+\end{proof}
+
+
+
+\begin{definition}[weights in the universal posterior]\label{w weight posterior update}
+The following definition shows how the weights $w$ within the universal mixture $\xi$ are updated with new data $x_t$ or $h_t$. 
+This is Equation 3.7 in the original book \cite{hutter2005universal}:
+    \[
+    w_\nu(x_{1:t})\ :=\     w_\nu(x_{<t})
+    \frac{\nu(x_t|x_{<t})}{\xi(x_t|x_{<t})}
+    \]
+    or, in the alternative common notation:
+    \[
+    w(\nu|h_{1:t})\ :=\     w(\nu|h_{<t})
+    \frac{\nu(h_t|h_{<t})}{\xi(h_t|h_{<t})}
+    \]
+\end{definition}
+
+
+And the following is a simple theorem from the same book 
+\cite{hutter2005universal} (Thm. 5.31, page 160).
+\begin{lemma}[linearity of discounted value $V$]\label{linearity}
+    \[V^{\pi\xi}_{k\gamma}\
+    =\ \sum_{\nu\in\mathcal{M}}
+    w^\nu_k V^{\pi\nu}_{k\gamma}
+    \]
+\end{lemma}
+\begin{proof}
+    For the proof, see the original book on AIXI
+\cite{hutter2005universal} (Thm. 5.31, page 160).
+\end{proof}
+
+
+
+\paradot{Safe Environments and Computability}\label{safe env computable}
+The following is a definition adapted from the suicidal AIXI paper,
+although they didn't explicitly state it as a definition.
+This definition is helpful to simplify my proofs here by avoiding having to deal with the agent's tendency to suicide under negative rewards.
+\begin{definition}[universal mixture of safe environments]
+    According to the suicidal AIXI paper \cite{martin2016death}, 
+    we call an environment $\nu$ safe, if $\nu$ is a proper measure which simply means $\forall t \sum_{h_{1:t}} \nu(h_{1:t})=1$.
+    The suicidal AIXI paper showed that it makes sense to interpret this as an environment where the agent is immortal. 
+    So, to define a universal agent who only believes in safe environments and thus will not bother pursuing suicide or survival, we can define the following mixture:
+    \[
+    \xi_\text{safe}\ :=\ \xi_\text{comp}\ :=\ \sum_{\nu\in\mathcal{M}_\text{comp}}
+    \nu\cdot 2^{K(\nu)}
+    \]
+    where $\mathcal{M}_\text{comp}$ is the set of all computable measures.
+\end{definition}
+Henceforth, I will be using the model class $\mathcal{M}_\text{comp}$ and the mixture $\xi_\text{comp}$ to get a clean separation of my results from the suicidal AIXI results \cite{martin2016death},
+but the results could still be merged together in future work.
+
+$\mathcal{M}_\text{comp}$
+
+
+Next, here is another lemma I came up with (Disclaimer: I did not check whether this appears in previous literature):
+\begin{lemma}[inequality between values for $\xi$ and $\nu$]\label{xi nu value inequality}
+For any policy $\pi$ and any environment $\nu\in\mathcal{M}_\text{comp}$:
+    \[
+    V^{\pi\xi}_{k\gamma} -r_\text{min} \
+    \geq\ w^\nu_k\cdot (V^{\pi\nu}_{k\gamma} -r_\text{min})
+    \]    
+    Where $r_\text{min}$ is the minimal possible reward as usual.
+\end{lemma}
+\begin{proof}
+    As the first step, I invoke Lemma \ref{linearity}. 
+    Then, I take advantage of the weights $w$ adding up to 1 to relocate the parentheses.
+    And finally, I invoke my Lemma \ref{minimal value} which tells us that $(V^{\pi\nu}_{k\gamma}-r_\text{min}) \geq 0$, which makes the final step obvious. So:
+\[V^{\pi\xi}_{k\gamma} -r_\text{min}\
+=\ 
+(\sum_{\nu\in\mathcal{M}}
+    w^\nu_k V^{\pi\nu}_{k\gamma})
+    -r_\text{min}\
+=\ 
+\sum_{\nu\in\mathcal{M}}
+    w^\nu_k (V^{\pi\nu}_{k\gamma}
+    -r_\text{min})\
+\geq\ 
+    w^\nu_k (V^{\pi\nu}_{k\gamma}
+    -r_\text{min})\
+    , \ \    
+    \forall \nu\in\mathcal{M}
+\]
+q.e.d.
+\end{proof}
+
+
+
+
+The following is part of Def. 5.30 in the original book \cite{hutter2005universal}, page 159, (but I made the notation more consistent with later papers mentioned in this manuscript):
+\\
+\begin{definition}[discounted AI$\rho$ model]\label{aixi argmax}
+(Def. 5.30 \cite{hutter2005universal} page 159):\\
+    The AI$\rho$ model is defined as the policy $\pi_\rho^*$ that maximizes the (total) value $V^{\pi\rho}_{k\gamma}$:
+    \[\pi_\rho^*\
+    :=\ \argmax_\pi \ V^{\pi\rho}_{k\gamma}
+\]
+And for brevity, it will also be useful to define 
+$V^{*\rho}_{k\gamma}\ :=\ V^{(\pi_\rho^*)\rho}_{k\gamma}$ .
+\end{definition}
+
+
+Next, I will use this definition that involved $\argmax$ to prove the following crucial lemma, 
+which looks quite similar to Lemma \ref{xi nu value inequality}, but is in fact different\\
+ (Disclaimer: Again, I did this myself, by hand, and have not checked whether this appeared in previous literature, same for all subsequent lemmas and theorems):
+
+\begin{theorem}[inequality between optimal values of $\xi$ and $\nu$]\label{optimal values inequality xi nu my theorem}
+    For any environment $\nu\in\mathcal{M}_\text{comp}$:
+    \[V^{
+    *\xi
+    }_{k\gamma} 
+    -r_\text{min} \
+    \geq\ 
+    w^\nu_k\cdot 
+    (V^{
+    *\nu
+    }_{k\gamma} 
+    -r_\text{min})
+    \]    
+    or, equivalently and more clearly:
+    \[V^{
+    (\pi_\xi^*)\xi
+    }_{k\gamma} 
+    -r_\text{min} \
+    \geq\ 
+    w^\nu_k\cdot 
+    (V^{
+    (\pi_\nu^*)\nu
+    }_{k\gamma} 
+    -r_\text{min})
+    \]    
+    Where $r_\text{min}$ is the minimal possible reward, as usual.
+\end{theorem}
+\begin{proof}
+Firstly, I apply Lemma \ref{aixi argmax} to $\xi$, which gives me:
+\[
+\pi_\xi^*    :=\argmax_\pi \ V^{\pi\xi}_{k\gamma}  
+ \ \ \ \Rightarrow \ \ \
+\forall \nu:\
+V^{
+    (\pi_\xi^*)\xi
+    }_{k\gamma}  \
+    \geq\ 
+    V^{
+    (\pi_\nu^*)\xi
+    }_{k\gamma} 
+\ \ \
+\Rightarrow \ \ \
+\forall \nu:\
+V^{
+    (\pi_\xi^*)\xi
+    }_{k\gamma} 
+    -r_\text{min} \
+    \geq\ 
+    V^{
+    (\pi_\nu^*)\xi
+    }_{k\gamma} 
+    -r_\text{min}
+\]    
+And then, as the final step, I apply Lemma \ref{xi nu value inequality}:
+\[\forall \nu:\
+V^{
+    (\pi_\xi^*)\xi
+    }_{k\gamma} 
+    -r_\text{min} \ \
+    \geq\ \
+    V^{
+    (\pi_\nu^*)\xi
+    }_{k\gamma} 
+    -r_\text{min}\ \
+    \geq\ \
+    w^\nu_k\cdot 
+    (V^{
+    (\pi_\nu^*)\nu
+    }_{k\gamma} 
+    -r_\text{min})
+    \]   
+    q.e.d.
+\end{proof}
+
+
+
+\begin{lemma}[convergence to minimal value for $\xi$]\label{xi convergence to minimal value}
+If the true, computable environment $\mu$ yields the minimal possible value forever (or in the limit), then, 
+$\text{AI}\xi$ will learn that the value will remain minimal forever, $\mu^{\pi_\xi^*}$-almost surely, i.e., with $\mu^{\pi_\xi^*}$-probability 1 (w.$\mu^{\pi_\xi^*}$.p.1).
+To state it more formally:
+    \[
+    V^{(\pi_\xi^*)\mu}_{k\gamma} = r_\text{min}\
+    \
+    \Rightarrow\ \
+    \lim_{k\rightarrow\infty} V^{(\pi_\xi^*)\mu}_{k\gamma} = r_\text{min}\
+    \
+    \Rightarrow\ \
+    \lim_{k\rightarrow\infty} V^{(\pi_\xi^*)\xi}_{k\gamma} = r_\text{min}
+    \ \ ,\ \ \
+    \mu^{\pi_\xi^*}\text{-almost surely}
+    \]
+\end{lemma}
+
+\begin{proof}
+    This lemma is based on Corollary 4.20 from Leike's thesis \cite{leike2016nonparametric}, 
+    which says that 
+    $V^{\pi\mu}_{k\gamma}-V^{\pi\xi}_{k\gamma} \rightarrow 0$,\ \
+    $\mu^\pi$-almost surely,
+    where $\pi$ can also be AI$\xi$'s incomputable policy $\pi_\xi^*$,
+    as we can see in Section 4.3.1 'Bayes' of Leike's thesis \cite{leike2016nonparametric}, where he applied his Corollary 4.20 to $\pi_\xi^*$.\\
+    q.e.d.
+\end{proof}
+
+
+
+
+\begin{lemma}[convergence to minimal value for $\nu$]\label{nu convergence to minimal value}
+If AI$\xi_\text{comp}$'s value function $V^{*\xi}_{k\gamma}$ converges to $r_\text{min}$ , 
+then, for any environments $\nu$ with weights $w^\nu_k$ that do Not converge to zero, 
+their optimal value $V^{*\nu}_{k\gamma}$ will have to converge to $r_\text{min}$ as well. 
+Or more formally:
+    \[
+    \lim_{k\rightarrow\infty} V^{*\xi}_{k\gamma} = r_\text{min}
+    \ \
+    \Rightarrow\ \
+    (\
+    \forall \nu:\ 
+     \lim_{t\rightarrow\infty} w^\nu_t\ >\ 0\
+     \Rightarrow\ 
+     \lim_{k\rightarrow\infty} V^{*\nu}_{k\gamma}
+     = r_\text{min}
+     \ )
+     \]
+     And here is the same statement rephrased again:
+     \[
+    \forall \nu:\ 
+    (\ \lim_{k\rightarrow\infty} V^{*\xi}_{k\gamma} = r_\text{min}
+    \ \
+    \land\ 
+    \lim_{t\rightarrow\infty} w^\nu_t\ >\ 0\ )\ \
+     \Rightarrow\
+     \ 
+     \lim_{k\rightarrow\infty} V^{*\nu}_{k\gamma}
+     = r_\text{min}
+     \]
+     (Assuming $\nu,\pi\in\mathcal{M}_\text{comp}$)
+\end{lemma}
+
+\begin{proof}
+    Recall Theorem \ref{optimal values inequality xi nu my theorem}, which said:\
+    $V^{*\xi}_{k\gamma} -r_\text{min} \
+    \geq\ w^\nu_k\cdot (V^{*\nu}_{k\gamma} -r_\text{min})$.
+    Now, let us simply apply the limes to this inequality:
+    \[
+    \lim_{k\rightarrow\infty} 
+    V^{*\xi}_{k\gamma} -r_\text{min} \
+    \geq\ 
+    w^\nu_k\cdot (
+    \lim_{k\rightarrow\infty} V^{*\nu}_{k\gamma} -r_\text{min})
+    \]
+    And now, let us solve for this inequality for $(\lim_{k\rightarrow\infty} V^{*\nu}_{k\gamma})$:
+    \[
+    \lim_{k\rightarrow\infty} V^{*\nu}_{k\gamma}
+    \ \leq\
+    \frac{1}{w^\nu_k} 
+    (\lim_{k\rightarrow\infty} 
+    V^{*\xi}_{k\gamma} -r_\text{min})  +r_\text{min}
+    \ =\
+    \frac{1}{w^\nu_k} 
+    (r_\text{min} -r_\text{min})  +r_\text{min}
+    \ =\
+    r_\text{min}\
+    \]
+    q.e.d.    
+\end{proof}
+
+
+
+
+
+\begin{lemma}[weights that remain above positive constant]\label{nonzero weights}
+Along a particular history $h$,
+as long as a computable environment $\nu$ behaved identically to the true environment $\mu$,
+its weight $w(\nu|h_{<t})$ will remain above positive constant that is specific to $\nu$, and also, $w(\nu|h_{<t})$ cannot converge to zero for $t \rightarrow \infty$.
+More formally:
+\[ 
+\forall t<\tau: 
+\nu(h_t|h_{<t}) = \mu(h_t|h_{<t})
+\ \ \ \ 
+\Rightarrow 
+\ \ \ \
+\exists c>0:\
+\forall t<\tau: \
+w(\nu|h_{<t})\ > c 
+\]
+and also:
+\[ 
+\forall t: 
+\nu(h_t|h_{<t}) = \mu(h_t|h_{<t})
+\ \ \ \
+\Rightarrow 
+\ \ \ \
+\lim_{t\rightarrow\infty}
+w(\nu|h_{<t})\ > 0 
+\]
+\end{lemma}
+
+\begin{proof}
+Use Def. \ref{w weight posterior update},
+which tells us how the weights $w$ are updated, and assume 
+$\nu(h_t|h_{<t}) = \mu(h_t|h_{<t})$
+to show that the ratio  $\frac{w(\nu|h_{<t})}{w(\mu|h_{<t})}$ 
+will remain constant across time.
+Since $\nu$'s initial weight $w(\nu)$ was greater than zero,
+and since, the true environment's posterior weight $w(\mu|h_{<t})$ will always remain above a positive constant (convergence theorem),
+it follows that $w(\nu|h_{<t})$ will also have to remain above a positive constant.
+i.e.: $w(\nu|h_{<t})\ > c > 0$.
+q.e.d.
+\end{proof}
+
+
+
+
+\begin{lemma}[environments with password-protected rewards]\label{pasword environments}
+Let $[r_\text{min},r_\text{max}]$ be the range of possible rewards. 
+    For any given, computable environment $\mu$, and for any 
+    finite string of actions $\alpha \in \mathcal{A}^*$,
+    there exists another computable environment $\nu_{\mu}^{\alpha}$ that is identical to $\mu$ (i.e., it yields identical probabilities over observations $o$ as the ones provided by $\mu$),
+    except that it only provides the minimal rewards $r_t=r_\text{min}$,
+    until the the string $\alpha$ appears in the action sequence $a_{1:\infty}$.
+    More formally, we can define the reward $r_t$ returned by environment $\nu_{\mu}^{\alpha}$ as follows:
+    \[
+    \forall t<\tau: r_t=r_\text{min}\
+    \ \text{and}\ \
+    \forall t\geq \tau: r_t=r_\text{max}
+    \]
+    where
+    \[
+    \tau:=\ \inf \{t>\alpha\ |\ a_{(t-|\alpha|):t}\ = \alpha) \}
+    \]
+    and we can write the observations $o$ as follows:
+    \[\forall t: \nu_{\mu}^{\alpha}(o_t|h_{<t}) := \mu(o_t|h_{<t})\]
+    And the algorithmic complexity of such an environment $\nu_{\mu}^{\alpha}$ is bounded as follows:
+    \[
+    K(\nu_{\mu}^{\alpha})\
+    \leq\ K(\mu)+K(\alpha)+C
+    \]
+    , where $C$ is a finite constant across all $\mu$ and all $\alpha$.
+\end{lemma}
+
+\begin{proof}
+    The boolean statement $a_{(t-|\alpha|):t}\ = \alpha$ is computable by a finite program for any finite $t$ and for any finite $\alpha$. 
+    So, an environment $\nu_{\mu}^{\alpha}$ can at each time step $t$ compute whether this boolean statement is false and return the reward $r_t=r_\text{min}$, 
+    up until a timestep where this boolean statement becomes true (which may never come to pass), which is when it can start returning the reward $r_t=r_\text{max}$ instead, and continue doing so for the rest of time. 
+    Therefore, the reward $r_t$ provided by $\nu_{\mu}^{\alpha}$ is computable. 
+    The probabilities over all other observations $o$ returned by $\nu_{\mu}^{\alpha}$ can be computed by computing the computable $\mu$ and ignoring its reward, which can also be done by a finite program. 
+    Therefore, the environment $\nu_{\mu}^{\alpha}$ can be computed by a program of size $K(\mu)+K(\alpha)+C$, where $C$ is a constant bound on the size of the aforementioned finite programs.
+\end{proof}
+
+
+
+\paradot{Disjunctive Sequences}
+The digits of the circle number $\pi$ are quite irregular.
+However, although strongly suspected, it is currently still unknown whether every possible finite string will eventually appear within the sequence, i.e., it is unknown whether the digits of the circle number $\pi$ are a so-called 'disjunctive sequence' \cite{jurgensen1984some,calude1997disjunctive}.
+For AIXI under minimal rewards, on the other hand, 
+I can show that the action sequence will be disjunctive sequence, as stated in the following theorem:
+
+
+
+\begin{theorem}[AIXI's disjunctive sequence of actions, caused by $r=r_\text{min}$]\label{disjunctive sequence}
+If the true, computable environment $\mu$ always returns the minimal possible reward,
+, i.e., $\forall t: r_t=r_\text{min}$ 
+then,
+this will cause AI$\xi_\text{comp}$'s action sequence $a_{1:\infty}$ to be a so-called 'disjunctive sequence' \cite{jurgensen1984some,calude1997disjunctive}, 
+which means that will contain every possible finite string $\alpha \in \mathcal{A}^*$, 
+i.e.:
+\[\forall\alpha \in \mathcal{A}^*: \exists t: a_{t:(t+|\alpha|)} = \alpha\]
+$\mu^{\pi_\xi^*}$-almost surely, i.e., with $\mu^{\pi_\xi^*}$-probability 1 (w.$\mu^{\pi_\xi^*}$.p.1).
+\end{theorem}
+
+\begin{proof}
+From this theorem's premise 
+$\forall t: r_t=r_\text{min}$ 
+we can, via Lemma \ref{minimal value}, deduce 
+$V^{(\pi_\xi^*)\mu}_{k\gamma} = r_\text{min}$.
+Then, 
+from Lemma \ref{xi convergence to minimal value}, we know the following:
+        \[
+    V^{(\pi_\xi^*)\mu}_{k\gamma} = r_\text{min}\
+    \
+    \Rightarrow\ \
+    \lim_{k\rightarrow\infty} V^{(\pi_\xi^*)\mu}_{k\gamma} = r_\text{min}\
+    \
+    \Rightarrow\ \
+    \lim_{k\rightarrow\infty} V^{(\pi_\xi^*)\xi}_{k\gamma} = r_\text{min}
+    \ \ ,\ \ \
+    \mu^{\pi_\xi^*}\text{-almost surely}
+    \]
+    So, in the simplified notation for the optimal value, we now know: \ \
+    $\lim_{k\rightarrow\infty} V^{*\xi}_{k\gamma} = r_\text{min}$.
+Note, that this very same equation also appears in Lemma \ref{nu convergence to minimal value}:
+\[
+    \forall \nu:\ 
+    (\ \lim_{k\rightarrow\infty} V^{*\xi}_{k\gamma} = r_\text{min}
+    \ \
+    \land\ 
+    \lim_{t\rightarrow\infty} w^\nu_t\ >\ 0\ )\ \
+     \Rightarrow\
+     \ 
+     \lim_{k\rightarrow\infty} V^{*\nu}_{k\gamma}
+     = r_\text{min}
+     \]     
+     which requires the additional condition \ $\lim_{t\rightarrow\infty} w^\nu_t\ >\ 0$ \ to be fulfilled first.
+     So, let us work toward applying this lemma to the environments $\nu_{\mu}^{\alpha}$ with password-protected rewards, defined in Lemma \ref{pasword environments}.
+     For these environments $\nu_{\mu}^{\alpha}$ , it is per definition true that $\forall t: \nu_{\mu}^{\alpha}(o_t|h_{<t}) := \mu(o_t|h_{<t})$,
+     which, along with all rewards being minimal for $t<\tau$ 
+     (in both $\nu_{\mu}^{\alpha}$ as well as $\mu$), implies: 
+     $\forall t<\tau: \nu_{\mu}^{\alpha}(h_t|h_{<t}) = \mu(h_t|h_{<t})$.
+     Now, for a \textit{proof by contradiction},
+     let us assume that a certain finite string $\alpha\in\mathcal{A}$ never appears in the action sequence $a_{1:\infty}$.
+     Therefore, based on the definition of $\nu_{\mu}^{\alpha}$,
+     this means $\tau=+\infty$, and therefore:
+     $\forall t: \nu_{\mu}^{\alpha}(h_t|h_{<t}) = \mu(h_t|h_{<t})$.
+     Based on this, we can invoke Lemma \ref{nonzero weights},
+     which tells us  
+     $\Rightarrow \lim_{t\rightarrow\infty} 
+     w(\nu_{\mu}^{\alpha}|h_{<t}) > 0 $,
+     which is the aforementioned missing condition required to invoke Lemma \ref{nu convergence to minimal value}.
+     This means that Lemma \ref{nu convergence to minimal value} now tells us 
+     $\Rightarrow 
+     \lim_{k\rightarrow\infty} V^{*\nu_{\mu}^{\alpha}}_{k\gamma}
+     = r_\text{min}$.
+     However, the definition of $\nu_{\mu}^{\alpha}$ in Lemma \ref{pasword environments} makes it obvious that, taking the actions that are the string $\alpha$, at any time, is the optimal policy for environment $\nu_{\mu}^{\alpha}$,
+     that would then return $r_\text{max}$ instead of $r_\text{min}$,
+     which implies the statement that was
+     $\lim_{k\rightarrow\infty} V^{*\nu_{\mu}^{\alpha}}_{k\gamma} = r_\text{max}$, which directly contradicts our earlier statement
+     $\lim_{k\rightarrow\infty} V^{*\nu_{\mu}^{\alpha}}_{k\gamma} = r_\text{min}$.
+     Therefore, our assumption that $\alpha$ never appears in the action sequence must be false, 
+     i.e., $\alpha$ must appear in the the action sequence $a_{1:\infty}$ eventually, 
+     which is true for any finite string $\alpha\in\mathcal{A}$.
+     Hence, $a_{1:\infty}$ must be a disjunctive sequence. 
+     q.e.d.
+\end{proof}
+
+
+
+\paradot{Topological Entropy is Maximized}\label{topological entropy}
+Now, that we know that AIXI's action sequence will be a disjunctive sequence,
+I could add a few easy corollaries about how the sequence maximizes the so-called 'complexity function' aka 'subword complextiy' aka 'factor complexity',
+since disjunctive sequences are generally known to maximize this quantity.
+The same is true for 'factor-complexity entropy', also known as 'topological entropy', but I will stop at this point and leave this to future fellows that might be interested.
+But yes, from the theorem above it directly follows that at least the 'topological entropy' of the action sequence is maximized by AIXI under eternal minimal reward.
+
+
+
+
+
+\subsection{Analogous Result: AIXI tries Infinitely many Policies}\label{policy switching Section}
+
+
+\begin{lemma}[environments incentivizing the switching of policies]\label{ad-hoc environments 2}
+Let $[r_\text{min},r_\text{max}]$ be the known range of possible rewards. 
+    For any given, computable environment $\mu$, and for any two computable policies $\pi$ and $\pi'$ with $\forall t<\infty, h_{1:t}: \pi(h_{1:t})>0 \text{ and } \pi'(h_{1:t})>0$,
+    there exists another computable environment $\nu_{\mu,\theta}^{\pi,\pi'}$ that is identical to $\mu$ (i.e., it provides identical observations $o$ to the ones provided by $\mu$),
+    except that it only provides the minimal rewards $r_t=r_\text{min}$,
+    until the ratio $\frac{\pi'(h_{1:t})}{\pi(h_{1:t})}$ changes in favor of $\pi'$
+    by a threshold factor of $\theta$.
+    More precisely:
+    \[
+    \forall t<\tau: r_t=r_\text{min}\
+    \ \text{and}\ \
+    \forall t\geq \tau: r_t=r_\text{max}
+    \]
+    where
+    \[
+    \tau:=\ \inf \{t\in\mathbb{N}\ |\ \exists t'<t:\ 
+    \frac{\pi'(h_{1:t})\ \pi(h_{1:t'})}{\pi(h_{1:t})\ \pi'(h_{1:t'})}>\theta\}
+    \]
+    \\
+    And the algorithmic complexity of such an environment $\nu_{\mu,\theta}^{\pi,\pi'}$ is bounded as follows:
+    \[
+    K( \nu_{\mu,\theta}^{\pi,\pi'})\
+    \leq\ K(\mu)+K(\pi)+K(\pi')+K(\theta)+C
+    \]
+\end{lemma}
+
+\begin{proof}
+    The ratio between computable measures is also computable (ignoring zero divisions) by a program of constant size that takes as input the programs that compute the measures.
+    Therefore, our ratio $\frac{\pi'(h_{1:t})\ \pi(h_{1:t'})}{\pi(h_{1:t})\ \pi'(h_{1:t'})}$ is also computable by a program of constant size plus $K(\pi)$ and $K(\pi')$, given history $h_{1:t}$ and $h_{1:t'}$ as input.
+    Therefore, at time $t$, 
+    the boolean statement $\frac{\pi'(h_{1:t})\ \pi(h_{1:t'})}{\pi(h_{1:t})\ \pi'(h_{1:t'})} > \theta$ is also computable for any given $t'<t$, which only adds $K(\theta)$ to the complexity. 
+    Therefore, the boolean statement $\exists t'<t:\ 
+    \frac{\pi'(h_{1:t})\ \pi(h_{1:t'})}{\pi(h_{1:t})\ \pi'(h_{1:t'})}>\theta$
+    is also computable at time $t$.
+    Therefore, the our environment $\nu_{\mu,\theta}^{\pi,\pi'}$ can at each time step $t$ compute that this boolean statement is false and return the reward $r_t=r_\text{min}$, 
+    until a timestep where this boolean statement becomes true (which may never come to pass), which is when it can start returning the reward $r_t=r_\text{max}$ instead, and continue doing so for the rest of time. 
+    This description is consistent with the definition of $r_t$ given in the lemma. 
+    Therefore, the reward $r_t$ provided by $\nu_{\mu,\theta}^{\pi,\pi'}$ is computable. 
+    All other observations returned by $\nu_{\mu,\theta}^{\pi,\pi'}$ can be computed by computing $\mu$ and ignoring its reward. 
+    Therefore the environment $\nu_{\mu,\theta}^{\pi,\pi'}$ can be computed by a program of size $K(\mu)+K(\pi)+K(\pi')+K(\theta)+C$, where $C$ is a constant.
+\end{proof}
+
+
+
+
+
+\begin{lemma}[AIXI exchanges policies under $r_\text{min}$]\label{aixi changing polices}
+If the true, computable environment $\mu$ always returns the minimal possible reward,
+, i.e., $\forall t: r_t=r_\text{min}$ 
+then,
+this will cause AI$\xi_\text{comp}$ to behave as follows:
+For any two computable policies $\pi$ and $\pi'$ with $\forall h_{1:t}: \pi(h_{1:t})>0 \text{ and } \pi'(h_{1:t})>0$,
+and for any computable threshold $\theta$, 
+the following statement will hold true:
+\[
+\exists t<\infty:\ \exists t'<t:\ 
+    \frac{\pi'(h_{1:t})\ \pi(h_{1:t'})}
+    {\pi(h_{1:t})\ \pi'(h_{1:t'})}>\theta
+    \]
+$\mu^{\pi_\xi^*}$-almost surely, i.e., with $\mu^{\pi_\xi^*}$-probability 1 (w.$\mu^{\pi_\xi^*}$.p.1).
+\end{lemma}
+
+\begin{proof}
+The environments $\nu_{\mu,\theta}^{\pi,\pi'}$ specified in Lemma \ref{ad-hoc environments 2} share all the key characteristics with the environments $\nu_{\mu}^{\alpha}$ specified earlier in Lemma \ref{pasword environments},
+such that one can apply the very same proof technique that I used to prove Theorem \ref{disjunctive sequence}.
+q.e.d.
+\end{proof}
+
+
+\paradot{Final Comments on AIXI Switching Policies}
+I will stop at this point,
+but let me just add that for any computable policy $\pi$, we can define another computable policy $\pi_\epsilon(h_{1:t}) := (1-\epsilon)\pi(h_{1:t})+\epsilon$,
+where $\epsilon$ could be arbitrarily small and positive, such that $\pi$ and 
+$\pi_\epsilon(h_{1:t})$ can be arbitrarily similar to each other.
+Note that the inequality $\pi_\epsilon(h_{1:t}) > 0$ will always hold and,
+So, for all possible computable polices $\pi$,
+Lemma \ref{aixi changing polices}'s condition $\pi(h_{1:t}) > 0$ will apply to its arbitrarily similar version $\pi_\epsilon$.
+Also note that $\theta$ can be arbitrarily large, 
+which means that this could be used to show that AIXI, under minimal reward,
+will end up pursuing approximately all possible computable policies for arbitrarily long amounts of time and in all possible finite orderings of policies.
+One could also argue that the disjunctive sequences from Theorem \ref{disjunctive sequence} already trivially imply these statements, depending on how exactly these would be formulated in detail. 
+However, the formulation in terms of switching between infinitely many different policies indicates that the resulting action sequence would be extremely rich and diverse in different kinds of patterns rather than simply being random. 
+
+
+
+\section{List of Open Research Problems}
+Below, I am listing various open problems that I encountered, 
+both explored and unexplored, and both hard and easy.
+Future fellows may want to attempt some of them.
+This manuscript also contains various explanations about the difficulties I encountered when attempting some of these problems.
+The following problems are listed in no particular order and they are not meant to be dependent on each other. 
+So, you can have a separate look at each problem in the whole list.
+
+\begin{enumerate}\parskip=0ex\parsep=0ex\itemsep=0ex
+\item 
+\textbf{Behavioral Entropy:}
+As shown in Thm. \ref{disjunctive sequence}, given eternal negative reward, AIXI's sequence of actions will contain every possible finite string of actions, which implies that the topological entropy of the action sequence is being maximized, 
+as mentioned in the small paragraph after Thm. \ref{disjunctive sequence} (you may write up these corollaries explicitly).
+Here is the real problem: 
+Can you analogously prove that the behavioral entropy (from the first formula in this manuscript) will diverge to infinity?
+\\
+\item 
+\textbf{Behavioral Information Gain:}
+As demonstrated and discussed in Section \ref{policy switching Section}, 
+AIXI will change its policy an infinite number of times, if it is given eternal negative reward, 
+but can you analogously prove that the policy-mixture-based behavioral information gain from Definition \ref{behavioral information gain} will diverge to infinity?
+This one might be quite hard. 
+See the difficulties I encountered in my trial and error section, Sect. \ref{Trial and Error}.
+\\
+\item 
+\textbf{Conditions for minimal Behavioral Complexity:}
+Here is an unexplored problem: Given eternal maximal reward, it is easily possible for AIXI to pursue only a single computable policy forever,
+and there exist true environments with eternal maximal reward, 
+where AIXI's behavior will not be a disjunctive sequence (you could write this as a modest theorem), 
+which would be impossible given eternal minimal reward. 
+However, even if given eternal maximal reward, one could also come up with environments where AIXI will keep switching between many computable policies, 
+for example, if the policy that AIXI settles on happened to not fall in the class of computable measures.
+So, the problem is, what conditions does an environment need to fulfill, 
+such that under eternal maximal reward, the behavioral IG will converge to a finite constant or such that the behavior will converge to a single computable or semicomputable policy?
+Also, feel free to modify or concretize this problem.
+\\
+\item \textbf{Merge Results with Suicidal/Survivalist AIXI:}
+In this manuscript, I restricted AIXI to the model class of computable measures $\mathcal{M}_\text{comp}$ in order to cleanly separate it from the questions about suicide/survival \cite{martin2016death}. 
+But what happens if you reintroduce the semicomputable semimeasures?
+How do you then best merge our behavioral complexity results with the death-related results \cite{martin2016death}?
+You can try setting up the true environment $\mu$ such that AIXI cannot die and AIXI will find this out over time, instead of AIXI already knowing that it cannot die.
+Or you could also allow for true environments $\mu$ that permit AIXI to die, 
+in which case AIXI might suicide in many environments that allow this to happen \cite{martin2016death}. 
+\\
+\item
+\textbf{Self-AIXI with Maximal Reward:}
+In Section \ref{self-aixi attempt}, I attempted to prove the divergence of the behavioral information gain for Self-AIXI under eternal minimal reward, but I abandoned the proof for reasons explained in that section.
+However, the proof of the opposite statement might be much easier, i.e.:
+Prove the convergence of the behavioral information gain for Self-AIXI under eternal maximal reward instead.
+\\
+\item 
+\textbf{Weakened Self-AIXI Versions:}
+Here is a largely unexplored problem, which may easily bare valuable fruit:
+In Section \ref{Other Weakened Self-AIXI Versions}, 
+I introduced a couple of weaker versions of Self-AIXI
+that may be better analytically tractable than the original version.
+Can you leverage these simpler models to prove the theorems about their behavioral information gain that were too difficult with the original Self-AIXI?
+\\
+\item
+\textbf{Tempered Self-AIXI:}
+Section \ref{tempered Section} describes Tempered Self-AIXI and Subsection \ref{Weakened Tempered Self-AIXI} described a weaker version of Tempered Self-AIXI.
+There, I described the problem of how to pick $\lambda$ such as to maximize Legg/Hutter's universal intelligence measure $\Upsilon$.
+Can you find a theorem about how $\lambda$ affects $\Upsilon$ given some eternally constant reward?
+that the behavior will converge to a single computable or semicomputable policy?
+\\
+\item 
+\textbf{Less Extreme Rewards:}
+In this manuscript I only assumed minimal or maximal rewards.
+But what happens to the behavioral complexity if the rewards are just close to maximal/minimal? 
+And what happens for all possible constant rewards on the spectrum in between?
+Furthermore, in this manuscript I only assumed completely constant rewards,
+but what happens if these rewards have some random noise added into them - noise which would be independent from the rest of the environment.
+I suspect the results about behavioral complexity would remain roughly the same.
+Are you able to come up with such results?
+\\
+\item
+\textbf{Pattern Richness of the Action Sequence:}
+As demonstrated and discussed in Section \ref{policy switching Section}, 
+AIXI will change its policy an infinite number of times, if it is given eternal negative reward, 
+but can you derive similar theorems that tell us that the action sequence will be quite different from just a random sequence, by showing that many policies will be pursued at a time long before they would randomly appear in a random sequence? 
+Of course, you can also try to show the analogous problem for strings, namely, that many of the strings with low Kolmogorov complexity will appear long before they would be expected to randomly appear in a random sequence.
+Both of these conjectures mean that the action sequence would be extremely rich in different patterns.
+I think this is might be a low hanging fruit in terms of difficulty level, but may nevertheless be somewhat time-consuming to prove rigorously, but may still very much be worth it for future fellows.
+\end{enumerate}
+
+
+
+
+\section{Potential Future LLM Experiments}
+Once this is all well understood,
+one could also attempt to run experiments to gain insights into the inner life of LLMs.
+A recent and popular discovery about LLMs is J-space \cite{gurnee2026verbalizable}.
+It captures some of the hidden concepts that the LLM is aware of while it thinks.
+Perhaps, J-space (or a related concept) also possesses a temperature which then translates to the valence that the LLMs seeks to optimize, and so forth.
+Here is a related reference that David Africa shared:
+\url{https://www.anthropic.com/research/emotion-concepts-function}
+\cite{sofroniew2026emotion}
+and here is a related reference that Cole Wyeth shared, coauthored by David Chalmers \cite{han2026s}.
+This area of research is currently starting to heat up in general.
+So, various new relevant publications may already have appeared by the time you read this.
+
+
+
+\bibliographystyle{alpha}
+\bibliography{references}
+
+
+\appendix
+\section{Additional Relevant Literature Worth Studying}
+Some additional related paper drafts that I have never studied but which may also be be able to also provide some inspiration to future fellows in this context are Hayashi's power-seeking version of Self-AIXI \cite{hayashi2025universal} and Yegon Kim's model-free AIXI \cite{kim2026model} and Ebtekar's Golden Handcuffs AIXI \cite{ebtekar2026golden}.
+Cole also mentioned that Thompson sampling may be quite relevant here, 
+and I later encountered this paper by Leike et all \cite{leike2016thompson},
+on Thompson sampling related to AIXI, which I didn't have time to read.
+\\
+\\
+No LLM was used to generate any part of this manuscript.
+
+\end{document}
+
+%--------------------End-of-<FileName>.tex--------------------%
