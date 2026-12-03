@@ -1,0 +1,16 @@
+{
+  "frozen-spec-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "edit_file|write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 /home/jhanschoo/src/aixi-disjunctive-lean/scripts/guard_frozen_spec.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

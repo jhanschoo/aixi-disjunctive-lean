@@ -1,0 +1,15 @@
+{
+  "record": 0,
+  "remaining_sorry_count": 8,
+  "remaining_sorry_declarations": [
+    "AixiDisjunctive.L2_greedy_attains_bestReturnForever",
+    "AixiDisjunctive.L2b_bayesian_return_lower_bound",
+    "AixiDisjunctive.L3_optimal_return_lower_bound",
+    "AixiDisjunctive.L4_aixi_return_tendsto_zero_ae",
+    "AixiDisjunctive.L5_true_env_posterior_pos_ae",
+    "AixiDisjunctive.L6_password_env_valid_and_agrees",
+    "AixiDisjunctive.L7_password_env_bestReturn_pos",
+    "AixiDisjunctive.aixi_minimal_reward_disjunctive_ae"
+  ],
+  "comparator_passed": false
+}
