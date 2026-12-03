@@ -1,0 +1,13 @@
+{
+  "challenge_module": "AixiDisjunctive.Challenge",
+  "solution_module": "AixiDisjunctive.Solution",
+  "theorem_names": [
+    "AixiDisjunctive.aixi_minimal_reward_disjunctive_ae"
+  ],
+  "definition_names": [],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ]
+}
