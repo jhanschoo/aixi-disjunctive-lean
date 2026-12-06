@@ -1,6 +1,6 @@
 # `aixi-disjunctive-lean`
 
-Lean 4 (`v4.35.0`) formalization repository and Antigravity multi-agent research workspace for proving Theorem `disjunctive sequence` of Gabriel Leuenberger's *Behavioral Entropy, Tempered Self-AIXI, Valence* (`docs/reference/leuenberger_2026_main.tex`), adapted from the formally verified multi-agent discovery architecture of Shirobokov et al. (*Discovering formally verified quantum programs with AI*, 2026) for a 31 GiB RAM / 20-core workstation and personal API/Antigravity quotas.
+Lean 4 (`v4.35.0`) formalization repository and Antigravity multi-agent research workspace for proving Theorem `disjunctive sequence` of Gabriel Leuenberger's *Behavioral Entropy, Tempered Self-AIXI, Valence*, adapted from the formally verified multi-agent discovery architecture of Shirobokov et al. (*Discovering formally verified quantum programs with AI*, 2026) for a 31 GiB RAM personal API/Antigravity quotas.
 
 ## Target Theorem
 
