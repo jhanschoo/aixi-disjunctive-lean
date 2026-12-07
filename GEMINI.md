@@ -1,1 +1,0 @@
-@[Workspace Rules](AGENTS.md)

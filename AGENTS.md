@@ -1,6 +1,6 @@
 # AIXI Disjunctive Formalization — Workspace Rules
 
-This repository formalizes Theorem `disjunctive sequence` from `docs/reference/leuenberger_2026_main.tex` in Lean 4 (`v4.35.0`), adapted from Shirobokov et al. (2026) for Antigravity on a 31 GiB RAM / 20-core workstation and personal usage quotas.
+This repository formalizes Theorem `disjunctive sequence` from `docs/reference/leuenberger_2026_main.tex` in Lean 4 (`v4.35.0`), adapted from Shirobokov et al. (2026).
 
 ## 1. Specification Integrity & Anti-Gaming (MANDATORY)
 
@@ -9,12 +9,11 @@ This repository formalizes Theorem `disjunctive sequence` from `docs/reference/l
 - **No `sorry` in completed modules:** Modules submitted to `wiki/lean/` via `verify_lemma_module` and final submissions to `submit_challenge_solution` must have zero `sorry`s. Only `AixiDisjunctive/Challenge.lean` (frozen) and open sub-goals in `AixiDisjunctive/Decomposition.lean` may use `sorry` during intermediate progress.
 - **Authoritative verification:** Only results accepted by `aixi-verifier-mcp` (`verify_lemma_module` or `submit_challenge_solution`) count as verified wiki records.
 
-## 2. Hardware & Quota Discipline (31 GiB RAM, 20 Cores)
+## 2. Build & Verification Discipline
 
-- **Maximum 2 concurrent Lean workers:** Never launch more than 2 parallel Lean proof agents or concurrent `lake build` processes (each Lean + Mathlib + KolmogorovMathlib process uses ~4–8 GiB RAM).
-- **Always share build caches in new worktrees:** Whenever entering a `workspace: "share"` or `git worktree` directory, run `bash scripts/share_lake_cache.sh` before invoking `lake` or `lean-lsp`.
-- **Fast inner loop first:** Use `lean-lsp` (`lean_goal`, `lean_diagnostic_messages`, `lean_multi_attempt`, `lean_local_search`, `lean_loogle`, `lean_leansearch`, `lean_hammer_premise`, `lean_verify`) and single-file `PATH="/home/jhanschoo/.elan/bin:$PATH" lake env lean <file>` rather than full `lake build`.
-- **Use lighter models for tactical search:** Use `flash` / `flash_lite` for high-iteration tactic search or syntax repair, reserving `pro`/frontier models for measure-theoretic architecture, conference critiques, and hard `Partrec.Code` proofs.
+- **Limit concurrent Lean workers:** Avoid running too many parallel Lean proof agents or concurrent `lake build` processes (each Lean + Mathlib + KolmogorovMathlib process uses ~4–8 GiB RAM).
+- **Always share build caches in new worktrees:** Whenever entering a `git worktree` directory, run `bash scripts/share_lake_cache.sh` before invoking `lake` or `lean-lsp`.
+- **Fast inner loop first:** Use `lean-lsp` (`lean_goal`, `lean_diagnostic_messages`, `lean_multi_attempt`, `lean_local_search`, `lean_loogle`, `lean_leansearch`, `lean_hammer_premise`, `lean_verify`) and single-file `PATH="$HOME/.elan/bin:$PATH" lake env lean <file>` rather than full `lake build`.
 
 ## 3. Shared Wiki & Conference Workflow
 
@@ -25,5 +24,4 @@ This repository formalizes Theorem `disjunctive sequence` from `docs/reference/l
 
 ## 4. Git & Commits
 
-- Always set `GIT_CONFIG_GLOBAL=/home/jhanschoo/.agent.gitconfig` on `git` commands when not already set in the environment.
 - Every commit MUST follow Conventional Commits 1.0.0 (e.g., `feat(proof): prove L7 password env return lower bound`).
