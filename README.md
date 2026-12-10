@@ -1,7 +1,7 @@
 # `aixi-disjunctive-lean`
 
-> [!NOTE]
-> **Work in progress:** The formal problem specification (`AixiDisjunctive/Spec/`, `AixiDisjunctive/Challenge.lean`) and modular proof decomposition are in place, and lemmas `L1` and `L3` (modulo `L2` and `L2b`) are proved. The remaining proof obligations (`L2`, `L2b`, `L4`–`L7`) are currently open (`sorry`).
+> [!TIP]
+> **Verified Complete (`0` `sorry`s):** `AixiDisjunctive.aixi_minimal_reward_disjunctive_ae` (`AixiDisjunctive/Challenge.lean`, `L1`–`L7`) is completely proved in `AixiDisjunctive/Solution.lean` using only standard Lean axioms (`propext`, `Quot.sound`, `Classical.choice`) and accepted by `lake comparator --config comparator.json`. See [docs/FORMALIZATION_WALKTHROUGH.md](docs/FORMALIZATION_WALKTHROUGH.md) for the full paper-to-Lean walkthrough and [SpecAudit/AUDIT_SUMMARY.md](SpecAudit/AUDIT_SUMMARY.md) for the adversarial specification audit.
 
 Lean 4 (`v4.35.0`) formalization repository and multi-harness research workspace (**Google Antigravity**, **Claude Code**, and **OpenAI Codex CLI**) for proving Theorem `disjunctive sequence` of Gabriel Leuenberger's *Behavioral Entropy, Tempered Self-AIXI, Valence*, combining native multi-agent orchestration (`/teamwork`, Claude Agent Teams, Codex Multi-Agent `spawn_agent`) with an isolated `lake comparator` verification vault (`aixi-verifier-mcp`).
 
@@ -46,7 +46,9 @@ When the universal Bayesian agent $\mathrm{AI}\xi_{\mathrm{comp}}$ (with discoun
   - `ComputableEnv.lean`: `IsComputableEnvironmentIndex` (on `chronMass`), extensional quotient `CompSafeEnv`, Kraft bound `tsum_complexityWeight_compSafeEnv_le_one`, `compSafeMixture`.
   - `TrajectoryMeasure.lean`: `trajectoryMeasure` via `ProbabilityTheory.Kernel.trajMeasure`, `prefixHistory`, `actionStream`.
 - `AixiDisjunctive/Challenge.lean` + `comparator.json`: Target theorem statement judged by `lake comparator`.
-- `AixiDisjunctive/Decomposition.lean` & `Solution.lean`: Chronological `passwordEnv` construction (`chronMass_passwordEnv_eq_sourceList_sum`), proved `L1` and `L3`, and top-level `Solution.lean` proof modulo open lemmas `L2`, `L2b`, `L4`, `L5` (Track A) and `L6`, `L7` (Track B).
+- `AixiDisjunctive/Proofs/`, `Decomposition.lean` & `Solution.lean` (`sorry`-free): Chronological `passwordEnv` construction (`chronMass_passwordEnv_eq_sourceList_sum`), reusable proof modules (`TrajectoryCylinder`, `GreedyAttainment`, `BayesianReturnLowerBound`, `BayesianValueConvergence`, `TruePosteriorPositivity`, `PasswordComputability`, `PasswordValue`), proved `L1`–`L7`, and top-level `Solution.lean` proof accepted by `lake comparator`.
+- `SpecAudit/` (`sorry`-free): Adversarial specification audit suite (`BasicAudit`, `BayesianAIXIAudit`, `ComputableEnvAudit`, `TrajectoryMeasureAudit`) and [SpecAudit/AUDIT_SUMMARY.md](SpecAudit/AUDIT_SUMMARY.md).
+- `docs/`: [docs/FORMALIZATION_WALKTHROUGH.md](docs/FORMALIZATION_WALKTHROUGH.md) (paper-to-Lean companion guide), [docs/collaborator-setup.md](docs/collaborator-setup.md), `docs/upstream-uai-lean-issues.md`, and `docs/reference/leuenberger_2026_main.tex`.
 - `wiki/`: Shared version-controlled wiki (`README.md`, `history.md`, `best/`, `lean/`, `ideas/{verified,promising,dead-end}/`, `conferences/`).
 - `scripts/`: `setup_collaborator.py` (vault builder, RAM/quota limits, MCP config generator & interactive autoformalization planner), `verify_local.py`, `share_lake_cache.sh`, `guard_frozen_spec.py` (Antigravity hook), `guard_claude_codex.py` (Claude Code & Codex Exit-2 hook).
 - Multi-Harness Configurations (see [docs/collaborator-setup.md](docs/collaborator-setup.md)):

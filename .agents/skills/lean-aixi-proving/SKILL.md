@@ -2,8 +2,8 @@
 name: lean-aixi-proving
 description: >-
   Domain cheatsheet mapping UAI (vendored uai-lean), KolmogorovMathlib, Cslib, and Mathlib
-  Ionescu–Tulcea / Partrec APIs to the open lemmas L2–L7 in AixiDisjunctive/Decomposition.lean.
-  Use when proving any lemma in AixiDisjunctive or wiki/lean/.
+  Ionescu–Tulcea / Partrec APIs to AixiDisjunctive/Decomposition.lean and AixiDisjunctive/Proofs/.
+  Use when proving or extending any lemma in AixiDisjunctive, SpecAudit, or wiki/lean/.
 ---
 
 # Lean 4 AIXI Proving Cheatsheet
@@ -29,7 +29,13 @@ description: >-
     and `lintegral_tsum`).
 - **Trajectories (`AixiDisjunctive/Spec/TrajectoryMeasure.lean`, `Mathlib.Probability.Kernel.IonescuTulcea.Traj`)**:
   - `trajectoryMeasure`, `prefixHistory`, `actionStream`.
-  - `ProbabilityTheory.Kernel.traj_map_frestrictLe` / `partialTraj` for cylinder probabilities.
+  - **Avoid `frestrictLe t` off-by-one at `t = 0`:** `Preorder.frestrictLe t` restricts to `Finset.Iic t` (`t + 1` steps), whereas `prefixHistory ω t` has length `t`. Reuse `Proofs.cylinderMeasure_eq_chronMass` and `Proofs.levelExp` (`AixiDisjunctive/Proofs/TrajectoryCylinder.lean`), and define discrete filtrations via `prefixProj (t : ℕ) (ω : ℕ → A × E) : Fin t → A × E := fun k => ω k.1` (`MeasurableSpace.comap (prefixProj t) inferInstance`).
+- **Verified Proof Library (`AixiDisjunctive/Proofs/` & `wiki/lean/`)**:
+  - `GreedyAttainment`: `expectedReturnForever_eq_bestReturnForever_of_isOptimalActionPolicy`, `bestReturnForever_le_expectedReturn_add_error` (`L2`).
+  - `BayesianReturnLowerBound`: `posteriorWeight_mul_expectedReturnForever_le_bayesian` (`L2b`).
+  - `BayesianValueConvergence`: sub-probability Pinsker, KL telescoping, root-free $L^2$ Bellman horizon induction, `aixi_return_tendsto_zero_ae` (`L4`).
+  - `TruePosteriorPositivity`: likelihood-ratio supermartingale via Doob convergence, `true_env_posterior_pos_ae` (`L5`).
+  - `PasswordComputability` & `PasswordValue`: dyadic Partrec closure (`L6`) and infix-`rMax` value lower bound (`L7`).
 
 ## Verification Loop
 
