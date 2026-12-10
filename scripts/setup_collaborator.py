@@ -63,6 +63,7 @@ Content-Length framing):
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import json
 import os
 import re
@@ -193,9 +194,59 @@ def _append_history(repo: Path, line: str) -> None:
         f.write(f"- [{ts}] {line}\n")
 
 
+def _purge_candidate_build_artifacts(tmp: Path) -> None:
+    """Unlink prebuilt candidate .olean/.ilean/.trace/.c/.o artifacts inherited via cp -al from
+    FROZEN_JUDGE/.lake/build so `lake build` compiles the staged candidate sources into fresh
+    inodes without reading stale .olean files or mutating FROZEN_JUDGE hardlinks."""
+    for sub in (("lib", "lean"), ("ir",)):
+        base = tmp.joinpath(".lake", "build", *sub)
+        if not base.is_dir():
+            continue
+        for root_file in base.glob("AixiDisjunctive.*"):
+            if root_file.is_file() or root_file.is_symlink():
+                root_file.unlink()
+        pkg_dir = base / "AixiDisjunctive"
+        if not pkg_dir.is_dir():
+            continue
+        for stem in ("Decomposition", "Solution"):
+            for f in pkg_dir.glob(f"{stem}.*"):
+                if f.is_file() or f.is_symlink():
+                    f.unlink()
+        proofs_dir = pkg_dir / "Proofs"
+        if proofs_dir.is_symlink():
+            proofs_dir.unlink()
+        elif proofs_dir.is_dir():
+            shutil.rmtree(proofs_dir)
+
+
+def _sync_best_snapshot(tmp: Path, st: dict, comparator_passed: bool) -> None:
+    best_dir = DEFAULT_REPO / "wiki" / "best"
+    best_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(tmp / "AixiDisjunctive" / "Decomposition.lean", best_dir / "Decomposition.lean")
+    shutil.copy2(tmp / "AixiDisjunctive" / "Solution.lean", best_dir / "Solution.lean")
+    cand_proofs = tmp / "AixiDisjunctive" / "Proofs"
+    best_proofs = best_dir / "Proofs"
+    if best_proofs.exists():
+        shutil.rmtree(best_proofs)
+    if cand_proofs.is_dir():
+        shutil.copytree(cand_proofs, best_proofs)
+    best_payload = {
+        "remaining_sorry_count": st["remaining_sorry_count"],
+        "remaining_sorry_declarations": st["remaining_sorry_declarations"],
+        "comparator_passed": comparator_passed,
+    }
+    (best_dir / "STATUS.json").write_text(json.dumps(best_payload, indent=2) + "\n", encoding="utf-8")
+
+
 def tool_get_formalization_status() -> dict:
+    trusted_script = FROZEN_JUDGE / "scripts" / "verify_local.py"
+    repo_script = DEFAULT_REPO / "scripts" / "verify_local.py"
+    if not repo_script.is_file():
+        return {"error": f"Missing {repo_script}"}
+    if hashlib.sha256(repo_script.read_bytes()).digest() != hashlib.sha256(trusted_script.read_bytes()).digest():
+        return {"error": "Integrity check failed: workspace scripts/verify_local.py differs from frozen-judge"}
     proc = subprocess.run(
-        [sys.executable, str(FROZEN_JUDGE / "scripts" / "verify_local.py"), "--status"],
+        [sys.executable, str(repo_script), "--status"],
         cwd=str(DEFAULT_REPO),
         env=_env(),
         capture_output=True,
@@ -203,7 +254,6 @@ def tool_get_formalization_status() -> dict:
         timeout=300,
     )
     if proc.returncode != 0:
-        # Fallback: run verify_local.py from DEFAULT_REPO using FROZEN_JUDGE's script logic
         return {"error": (proc.stderr or proc.stdout).strip()}
     status = json.loads(proc.stdout)
     lean_dir = DEFAULT_REPO / "wiki" / "lean"
@@ -272,6 +322,22 @@ def tool_submit_challenge_solution(args: dict) -> dict:
                     shutil.rmtree(ddir)
                 shutil.copytree(sdir, ddir)
 
+        _purge_candidate_build_artifacts(tmp)
+        build_proc = subprocess.run(
+            ["lake", "build", "AixiDisjunctive.Decomposition", "AixiDisjunctive.Solution"],
+            cwd=str(tmp),
+            env=_env(),
+            capture_output=True,
+            text=True,
+            timeout=600,
+        )
+        if build_proc.returncode != 0:
+            return {
+                "accepted": False,
+                "comparator_passed": False,
+                "diagnostics": (build_proc.stderr or build_proc.stdout).strip()[-4000:],
+            }
+
         st_proc = subprocess.run(
             [sys.executable, str(tmp / "scripts" / "verify_local.py"), "--status"],
             cwd=str(tmp),
@@ -291,15 +357,7 @@ def tool_submit_challenge_solution(args: dict) -> dict:
                 prev_best = json.loads(best_file.read_text(encoding="utf-8")).get("remaining_sorry_count", 999999)
             improved = st["remaining_sorry_count"] <= prev_best
             if improved:
-                (DEFAULT_REPO / "wiki" / "best").mkdir(parents=True, exist_ok=True)
-                shutil.copy2(tmp / "AixiDisjunctive" / "Decomposition.lean", DEFAULT_REPO / "wiki" / "best" / "Decomposition.lean")
-                shutil.copy2(tmp / "AixiDisjunctive" / "Solution.lean", DEFAULT_REPO / "wiki" / "best" / "Solution.lean")
-                best_payload = {
-                    "remaining_sorry_count": st["remaining_sorry_count"],
-                    "remaining_sorry_declarations": st["remaining_sorry_declarations"],
-                    "comparator_passed": False,
-                }
-                best_file.write_text(json.dumps(best_payload, indent=2) + "\n", encoding="utf-8")
+                _sync_best_snapshot(tmp, st, comparator_passed=False)
                 _append_history(DEFAULT_REPO, f"Progress checkpoint ({st['remaining_sorry_count']} sorrys remaining): {summary}")
             return {"accepted": improved, "progress_only": True, "status": st}
 
@@ -313,6 +371,7 @@ def tool_submit_challenge_solution(args: dict) -> dict:
         )
         passed = comp_proc.returncode == 0 and st["remaining_sorry_count"] == 0
         if passed:
+            _sync_best_snapshot(tmp, st, comparator_passed=True)
             _append_history(DEFAULT_REPO, f"CHALLENGE SOLVED (`lake comparator` passed): {summary}")
         return {
             "accepted": passed,
@@ -617,7 +676,12 @@ def setup_vault(vault_dir: Path, elan_bin: Path, build_if_needed: bool, overwrit
         subprocess.run(["lake", "build"], cwd=str(judge), env=env, check=True)
 
     lock_frozen_in_judge(judge)
+    install_mcp_server(vault_dir, overwrite_mcp)
 
+
+def install_mcp_server(vault_dir: Path, overwrite_mcp: bool) -> None:
+    vault_dir.mkdir(parents=True, exist_ok=True)
+    mcp_script = vault_dir / "mcp_verifier.py"
     if overwrite_mcp or not mcp_script.is_file():
         rendered = MCP_VERIFIER_TEMPLATE.replace("__DEFAULT_REPO_REPR__", repr(str(REPO)))
         mcp_script.write_text(rendered, encoding="utf-8")
@@ -970,6 +1034,8 @@ def main() -> int:
 
     if not args.skip_vault:
         setup_vault(args.vault_dir.resolve(), args.elan_bin.resolve(), args.build_vault, args.overwrite_mcp)
+    elif args.overwrite_mcp:
+        install_mcp_server(args.vault_dir.resolve(), overwrite_mcp=True)
 
     write_local_configs(
         harness=harness,

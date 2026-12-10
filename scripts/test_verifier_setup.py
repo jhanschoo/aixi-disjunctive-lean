@@ -164,7 +164,7 @@ def test_mcp() -> None:
 
         r_status = rpc_call(proc, {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "get_formalization_status", "arguments": {}}})
         st = json.loads(r_status["result"]["content"][0]["text"])
-        assert st["status"]["remaining_sorry_count"] == 8, st
+        assert 0 < st["status"]["remaining_sorry_count"] <= 8, st
 
         r_mod = rpc_call(proc, {
             "jsonrpc": "2.0",
@@ -197,7 +197,11 @@ def test_mcp() -> None:
         })
         sub_res = json.loads(r_sub["result"]["content"][0]["text"])
         assert sub_res["accepted"] is False and sub_res.get("comparator_passed") is False, sub_res
-        print("MCP VERIFIER TEST OK (MinimalValue accepted; incomplete Solution rejected by lake comparator)")
+        assert sub_res["status"]["remaining_sorry_count"] == st["status"]["remaining_sorry_count"], sub_res
+        print(
+            f"MCP VERIFIER TEST OK (live remaining_sorry_count={sub_res['status']['remaining_sorry_count']}; "
+            "MinimalValue accepted; incomplete Solution rejected by lake comparator)"
+        )
     finally:
         proc.terminate()
         proc.wait(timeout=5)
