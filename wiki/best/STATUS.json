@@ -1,5 +1,4 @@
 {
-  "record": 0,
   "remaining_sorry_count": 8,
   "remaining_sorry_declarations": [
     "AixiDisjunctive.L2_greedy_attains_bestReturnForever",

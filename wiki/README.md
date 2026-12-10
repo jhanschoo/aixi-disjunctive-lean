@@ -8,14 +8,14 @@ Target Theorem (`AixiDisjunctive.Challenge`):
 | Lemma | Track | Status | Verified Module / Notes |
 | :--- | :--- | :--- | :--- |
 | `L1_expectedReturn_eq_zero` / `L1_minimal_return_eq_zero` | Shared | **VERIFIED** | `wiki/lean/MinimalValue.lean` & `Decomposition.lean` |
-| `L2_greedy_attains_bestReturnForever` | Track A | **MODULE VERIFIED** (`Decomposition.lean` `sorry`) | `wiki/lean/GreedyAttainment.lean` (`verify_lemma_module` accepted) |
-| `L2b_bayesian_return_lower_bound` | Track A | `sorry` | Single-term chronological mixture lower bound on `expectedReturnForever` |
-| `L3_optimal_return_lower_bound` | Track A | **VERIFIED (modulo L2, L2b)** | Proved in `Decomposition.lean` from `L2` and `L2b` |
-| `L4_aixi_return_tendsto_zero_ae` | Track A | `sorry` | Leike Cor. 4.20 value convergence + `L1` |
+| `L2_greedy_attains_bestReturnForever` | Track A | **VERIFIED** | `wiki/lean/GreedyAttainment.lean`, `AixiDisjunctive/Proofs/GreedyAttainment.lean` & `Decomposition.lean` |
+| `L2b_bayesian_return_lower_bound` | Track A | **VERIFIED** | `wiki/lean/BayesianReturnLowerBound.lean`, `AixiDisjunctive/Proofs/BayesianReturnLowerBound.lean` & `Decomposition.lean` |
+| `L3_optimal_return_lower_bound` | Track A | **VERIFIED** | Proved in `Decomposition.lean` from `L2` and `L2b` (`0` `sorry`s) |
+| `L4_aixi_return_tendsto_zero_ae` | Track A | `sorry` | Leike Cor. 4.20 value convergence + `L1` (`wiki/lean/TrajectoryCylinder.lean` banked) |
 | `L5_true_env_posterior_pos_ae` | Track A | `sorry` | True environment posterior positivity (`w(μ \| h_{<t}) ≥ c > 0` a.e.) |
-| `L6_password_env_valid_and_agrees` | Track B | `sorry` | `Partrec.Code` for `passwordEnv μ α` + prefix mass equality when `α` absent |
-| `L7_password_env_bestReturn_pos` | Track B | **MODULE VERIFIED** (`Decomposition.lean` `sorry`) | `wiki/lean/PasswordValue.lean` (`verify_lemma_module` accepted) |
-| `aixi_minimal_reward_disjunctive_ae` | Assembly | **VERIFIED (modulo L3–L7)** | Top-level proof by contradiction complete in `Solution.lean` |
+| `L6_password_env_valid_and_agrees` | Track B | **VERIFIED** | `wiki/lean/PasswordComputability.lean`, `AixiDisjunctive/Proofs/PasswordComputability.lean` & `Decomposition.lean` |
+| `L7_password_env_bestReturn_pos` | Track B | **VERIFIED** | `wiki/lean/PasswordValue.lean`, `AixiDisjunctive/Proofs/PasswordValue.lean` & `Decomposition.lean` |
+| `aixi_minimal_reward_disjunctive_ae` | Assembly | **VERIFIED (modulo L4, L5)** | Top-level proof by contradiction complete in `Solution.lean` |
 
 ## Rules for Merging into `wiki/`
 

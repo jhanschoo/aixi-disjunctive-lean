@@ -1,3 +1,7 @@
+import AixiDisjunctive.Proofs.BayesianReturnLowerBound
+import AixiDisjunctive.Proofs.GreedyAttainment
+import AixiDisjunctive.Proofs.PasswordComputability
+import AixiDisjunctive.Proofs.PasswordValue
 import AixiDisjunctive.Spec
 import UAI.Returns.InfiniteHorizon
 
@@ -335,6 +339,62 @@ theorem passwordEnv_isSafe {A O R : Type*} [Fintype O] [Fintype R]
     rw [← Finset.sum_mul, sum_passwordChronMass_extend_eq hμ α h a]
     exact ENNReal.mul_inv_cancel h0 (passwordChronMass_ne_top μ α h)
 
+/-- Once `α` appears as a contiguous action infix of `(acc ++ rest).map Prod.fst ++ [a]`,
+`passwordChronMassAux` vanishes whenever the final percept reward `r` is not `rMax`. -/
+theorem passwordChronMassAux_append_eq_zero_of_ne_rMax
+    {A O R : Type*} [Fintype O] [Fintype R] [RewardAlphabet R]
+    (μ : UAI.Environment A (O × R)) (α : List A)
+    (acc rest : UAI.History A (O × R)) (a : A) (o : O) (r : R)
+    (h_inf : α <:+: ((acc ++ rest).map Prod.fst ++ [a]))
+    (hr : r ≠ RewardAlphabet.rMax) :
+    passwordChronMassAux μ α acc (rest ++ [(a, (o, r))]) = 0 := by
+  classical
+  induction rest generalizing acc with
+  | nil =>
+    have h_inf' : α <:+: (acc.map Prod.fst ++ [a]) := by
+      simpa using h_inf
+    simp [passwordChronMassAux, h_inf', hr]
+  | cons hd tl ih =>
+    rcases hd with ⟨a₀, ⟨o₀, r₀⟩⟩
+    have h_step : ∀ e' : O × R,
+        passwordChronMassAux μ α (acc.extend a₀ e') (tl ++ [(a, (o, r))]) = 0 := by
+      intro e'
+      apply ih (acc.extend a₀ e')
+      simpa [UAI.History.extend, List.append_assoc] using h_inf
+    simp only [List.cons_append, passwordChronMassAux]
+    by_cases hunl : α <:+: (acc.map Prod.fst ++ [a₀])
+    · simp only [hunl, ↓reduceIte]
+      by_cases hr₀ : r₀ = RewardAlphabet.rMax
+      · simp [hr₀, h_step]
+      · simp [hr₀]
+    · simp [hunl, h_step]
+
+/-- Extending any history by `(a, (o, r))` with `r ≠ rMax` once `α` appears in the action prefix
+gives chronological mass `0` under `passwordChronMass μ α`. -/
+theorem passwordChronMass_extend_eq_zero_of_ne_rMax
+    {A O R : Type*} [Fintype O] [Fintype R] [RewardAlphabet R]
+    (μ : UAI.Environment A (O × R)) (α : List A)
+    (h' : UAI.History A (O × R)) (a : A) (o : O) (r : R)
+    (h_inf : α <:+: (h'.map Prod.fst ++ [a]))
+    (hr : r ≠ RewardAlphabet.rMax) :
+    passwordChronMass μ α (h'.extend a (o, r)) = 0 :=
+  passwordChronMassAux_append_eq_zero_of_ne_rMax μ α [] h' a o r (by simpa using h_inf) hr
+
+/-- Once `α` appears as a contiguous action infix of `h'.map Prod.fst ++ [a]`, `passwordEnv μ α`
+assigns conditional probability `0` to every percept `(o, r)` with `r ≠ RewardAlphabet.rMax`. -/
+theorem passwordEnv_probability_eq_zero_of_infix_ne_rMax
+    {A O R : Type*} [Fintype O] [Fintype R] [RewardAlphabet R]
+    (μ : UAI.Environment A (O × R)) (α : List A)
+    (h' : UAI.History A (O × R)) (a : A) (o : O) (r : R)
+    (h_inf : α <:+: (h'.map Prod.fst ++ [a]))
+    (hr : r ≠ RewardAlphabet.rMax) :
+    (passwordEnv μ α).probability h' a (o, r) = 0 := by
+  classical
+  dsimp only [passwordEnv]
+  by_cases h0 : passwordChronMass μ α h' = 0
+  · simp [h0, h_inf, hr]
+  · simp [h0, passwordChronMass_extend_eq_zero_of_ne_rMax μ α h' a o r h_inf hr]
+
 end PasswordEnvironment
 
 section MinimalValue
@@ -395,8 +455,8 @@ theorem L2_greedy_attains_bestReturnForever
     (hb : UAI.RewardsInUnitInterval E) (hγ : 0 ≤ γ) (hγ1 : γ < 1)
     {f : UAI.History A E → A} (hf : IsOptimalActionPolicy ν γ f)
     (h : UAI.History A E) :
-    UAI.expectedReturnForever ν γ f h = UAI.bestReturnForever ν γ h := by
-  sorry
+    UAI.expectedReturnForever ν γ f h = UAI.bestReturnForever ν γ h :=
+  Proofs.expectedReturnForever_eq_bestReturnForever_of_isOptimalActionPolicy ν hb hγ hγ1 hf h
 
 /-- **L2b (Track A)**: Single-environment Bayesian return lower bound: weighting `M.env i`'s
 infinite-horizon return under stationary policy `f` by its posterior weight `w(i | h)` is at
@@ -407,8 +467,8 @@ theorem L2b_bayesian_return_lower_bound
     (hb : UAI.RewardsInUnitInterval E) (hγ : 0 ≤ γ) (hγ1 : γ < 1)
     (f : UAI.History A E → A) (h : UAI.History A E) :
     (posteriorWeight M i h).toReal * UAI.expectedReturnForever (M.env i) γ f h ≤
-      UAI.expectedReturnForever (bayesianUniversalEnv M) γ f h := by
-  sorry
+      UAI.expectedReturnForever (bayesianUniversalEnv M) γ f h :=
+  Proofs.posteriorWeight_mul_expectedReturnForever_le_bayesian M i hb hγ hγ1 f h
 
 /-- **L3 (Verified from L2 & L2b)**: Inequality between optimal values of `ξ` and any component
 `M.env i` (Leuenberger 2026, Theorem `optimal values inequality xi nu my theorem`, simplified
@@ -506,7 +566,21 @@ theorem L6_password_env_valid_and_agrees
         (∀ t : ℕ, ((actionStream ω).drop t).take α.length ≠ α) →
         ∀ t : ℕ, chronMass (passwordEnv μ α) (prefixHistory ω t) =
           chronMass μ (prefixHistory ω t) := by
-  sorry
+  let _ : DecidableEq A := Encodable.decidableEqOfEncodable A
+  let _ : DecidableEq R := Encodable.decidableEqOfEncodable R
+  refine ⟨Proofs.isComputableEnvironment_of_sourceList_sum hμ_comp
+      (passwordSourceListAux α Finset.univ.toList [])
+      (Proofs.computable_of_passwordSourceList_spec α Finset.univ.toList
+        (passwordSourceListAux α Finset.univ.toList)
+        (fun _ => rfl) (fun _ _ _ _ _ => rfl))
+      (chronMass_passwordEnv_eq_sourceList_sum μ α), fun ω havoid t => ?_⟩
+  rw [chronMass_passwordEnv_eq_sourceList_sum μ α (prefixHistory ω t),
+    Proofs.sourceList_eq_singleton_of_not_infix α Finset.univ.toList
+      (passwordSourceListAux α Finset.univ.toList)
+      (fun _ => rfl) (fun _ _ _ _ _ => rfl)
+      (prefixHistory ω t)
+      (Proofs.not_infix_prefixHistory_of_actionStream_avoid ω α havoid t)]
+  simp
 
 /-- **L7 (Track B)**: Whenever `μ` is safe and `α ≠ []`, the optimal infinite-horizon return of
 `passwordEnv μ α` from any history `h` is at least `γ ^ (α.length - 1) / (1 - γ) > 0`. -/
@@ -517,8 +591,9 @@ theorem L7_password_env_bestReturn_pos
     (α : List A) (hα : α ≠ [])
     {γ : ℝ} (hγ0 : 0 < γ) (hγ1 : γ < 1)
     (h : UAI.History A (O × R)) :
-    γ ^ (α.length - 1) / (1 - γ) ≤ UAI.bestReturnForever (passwordEnv μ α) γ h := by
-  sorry
+    γ ^ (α.length - 1) / (1 - γ) ≤ UAI.bestReturnForever (passwordEnv μ α) γ h :=
+  Proofs.bestReturnForever_ge_of_infix_rMax (passwordEnv μ α) (passwordEnv_isSafe hμ_safe α) α hα
+    (passwordEnv_probability_eq_zero_of_infix_ne_rMax μ α) (le_of_lt hγ0) hγ1 h
 
 end TrackB
 
