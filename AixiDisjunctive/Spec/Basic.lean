@@ -13,12 +13,11 @@ This module defines the problem-specific vocabulary on top of `UAI` and `Cslib`:
   `UAI.RewardsInUnitInterval`;
 * `IsSafeEnvironment ν`: proper conditional probability measures (`∑ e, ν.probability h a e = 1`),
   isolating the setting from self-destruction / missing mass;
-* `AlwaysMinimalReward μ`: environments that assign zero probability to any non-minimal reward;
+* `chronMass ν h`: the chronological probability `ν(h)` of finite interaction history `h` under `ν`;
+* `AlwaysMinimalReward μ`: environments whose reachable histories only ever emit minimal numerical
+  reward (`RewardAlphabet.val r = 0`);
 * `IsDisjunctive s` and `disjunctiveOmegaLanguage A`: infinite action sequences containing every
-  finite word `α : List A` as a contiguous factor;
-* `passwordEnv μ α`: Leuenberger's password-protected environment matching `μ` on observations and
-  yielding minimal reward until `α` has appeared as a contiguous factor in the action history,
-  and maximal reward thereafter.
+  finite word `α : List A` as a contiguous factor.
 -/
 
 namespace AixiDisjunctive
@@ -69,12 +68,81 @@ every history `h` and action `a`, the next-percept probabilities sum to `1`. -/
 def IsSafeEnvironment {A E : Type*} [Fintype E] (ν : UAI.Environment A E) : Prop :=
   ∀ (h : UAI.History A E) (a : A), ∑ e : E, ν.probability h a e = 1
 
-/-- An environment `μ` *always gives minimal reward* if every percept with `r ≠ rMin` has
-probability `0`. -/
+section ChronologicalMass
+
+variable {A E : Type*} [Fintype E]
+
+/-- Auxiliary chronological probability mass starting from an already-accumulated prefix `acc`. -/
+noncomputable def chronMassAux (ν : UAI.Environment A E) (acc : UAI.History A E) :
+    UAI.History A E → ℝ≥0∞
+  | [] => 1
+  | (a, e) :: rest => ν.probability acc a e * chronMassAux ν (acc.extend a e) rest
+
+/-- Chronological probability mass `ν(h)` of a finite interaction history `h`. -/
+noncomputable def chronMass (ν : UAI.Environment A E) (h : UAI.History A E) : ℝ≥0∞ :=
+  chronMassAux ν [] h
+
+@[simp]
+theorem chronMass_empty (ν : UAI.Environment A E) : chronMass ν [] = 1 := rfl
+
+private theorem chronMassAux_append_singleton (ν : UAI.Environment A E)
+    (acc rest : UAI.History A E) (a : A) (e : E) :
+    chronMassAux ν acc (rest ++ [(a, e)]) =
+      chronMassAux ν acc rest * ν.probability (acc ++ rest) a e := by
+  induction rest generalizing acc with
+  | nil =>
+    simp [chronMassAux]
+  | cons hd tl ih =>
+    rcases hd with ⟨a', e'⟩
+    simp only [List.cons_append, chronMassAux]
+    rw [ih (acc.extend a' e'), UAI.History.extend, List.append_assoc, mul_assoc]
+    rfl
+
+/-- Chain rule for chronological history mass: `ν(h · ae) = ν(h) · ν(e | h, a)`. -/
+@[simp]
+theorem chronMass_extend (ν : UAI.Environment A E) (h : UAI.History A E) (a : A) (e : E) :
+    chronMass ν (h.extend a e) = chronMass ν h * ν.probability h a e := by
+  simpa [chronMass, UAI.History.extend] using chronMassAux_append_singleton ν [] h a e
+
+/-- Chronological probability mass of any history is at most `1`. -/
+theorem chronMass_le_one (ν : UAI.Environment A E) (h : UAI.History A E) :
+    chronMass ν h ≤ 1 := by
+  induction h using List.reverseRecOn with
+  | nil => simp
+  | append_singleton h ae ih =>
+    rcases ae with ⟨a, e⟩
+    have hext : h ++ [(a, e)] = UAI.History.extend h a e := rfl
+    rw [hext, chronMass_extend]
+    calc chronMass ν h * ν.probability h a e
+        ≤ 1 * 1 := mul_le_mul' ih (ν.probability_le_one h a e)
+      _ = 1 := one_mul 1
+
+/-- Chronological probability mass is never `⊤`. -/
+theorem chronMass_ne_top (ν : UAI.Environment A E) (h : UAI.History A E) :
+    chronMass ν h ≠ ⊤ :=
+  ne_top_of_le_ne_top ENNReal.one_ne_top (chronMass_le_one ν h)
+
+end ChronologicalMass
+
+/-- An environment `μ` *always gives minimal reward* if every reachable percept has numerical
+reward `0` (i.e. extending any history `h` by `(a, (o, r))` with `RewardAlphabet.val r ≠ 0` has
+chronological probability mass `0`). -/
 def AlwaysMinimalReward {A O R : Type*} [Fintype O] [Fintype R] [RewardAlphabet R]
     (μ : UAI.Environment A (O × R)) : Prop :=
   ∀ (h : UAI.History A (O × R)) (a : A) (o : O) (r : R),
-    r ≠ RewardAlphabet.rMin → μ.probability h a (o, r) = 0
+    RewardAlphabet.val r ≠ 0 → chronMass μ (h.extend a (o, r)) = 0
+
+/-- At any reachable history (`chronMass μ h ≠ 0`), an `AlwaysMinimalReward` environment assigns
+probability `0` to every percept with non-zero numerical reward. -/
+theorem AlwaysMinimalReward.probability_eq_zero_of_chronMass_ne_zero
+    {A O R : Type*} [Fintype O] [Fintype R] [RewardAlphabet R]
+    {μ : UAI.Environment A (O × R)} (hμ_min : AlwaysMinimalReward μ)
+    {h : UAI.History A (O × R)} (hh : chronMass μ h ≠ 0)
+    (a : A) (o : O) {r : R} (hr : RewardAlphabet.val r ≠ 0) :
+    μ.probability h a (o, r) = 0 := by
+  have h0 := hμ_min h a o r hr
+  rw [chronMass_extend] at h0
+  exact (mul_eq_zero.mp h0).resolve_left hh
 
 /-- An infinite sequence `s : Cslib.ωSequence A` is *disjunctive* if every finite list
 `α : List A` occurs as a contiguous block `(s.drop t).take α.length = α` for some `t`. -/
@@ -88,70 +156,5 @@ def disjunctiveOmegaLanguage (A : Type*) : Cslib.ωLanguage A :=
 @[simp]
 theorem mem_disjunctiveOmegaLanguage_iff {A : Type*} (s : Cslib.ωSequence A) :
     s ∈ (disjunctiveOmegaLanguage A).toSet ↔ IsDisjunctive s := Iff.rfl
-
-/-- Observation marginal of `μ` at `(h, a, o)`, obtained by summing over all reward symbols. -/
-noncomputable def obsMarginal {A O R : Type*} [Fintype O] [Fintype R]
-    (μ : UAI.Environment A (O × R)) (h : UAI.History A (O × R)) (a : A) (o : O) : ℝ≥0∞ :=
-  ∑ r : R, μ.probability h a (o, r)
-
-/-- Sum of observation marginals equals total percept probability mass. -/
-theorem sum_obsMarginal {A O R : Type*} [Fintype O] [Fintype R]
-    (μ : UAI.Environment A (O × R)) (h : UAI.History A (O × R)) (a : A) :
-    (∑ o : O, obsMarginal μ h a o) = ∑ e : O × R, μ.probability h a e := by
-  unfold obsMarginal
-  rw [← Fintype.sum_prod_type']
-
-/-- Leuenberger's password-protected environment `ν_μ^α`: preserves the observation marginals of
-`μ`, returning `rMin` until `α` has appeared as a contiguous sublist of the action sequence so
-far (including the current action `a`), and `rMax` thereafter. -/
-noncomputable def passwordEnv {A O R : Type*} [Fintype O] [Fintype R]
-    [RewardAlphabet R]
-    (μ : UAI.Environment A (O × R)) (α : List A) : UAI.Environment A (O × R) where
-  probability h a e := by
-    classical
-    let unlocked := α <:+: (h.map Prod.fst ++ [a])
-    let target : R := if unlocked then RewardAlphabet.rMax else RewardAlphabet.rMin
-    exact if e.2 = target then obsMarginal μ h a e.1 else 0
-  totalProbabilityAtMostOne := by
-    classical
-    intro h a
-    dsimp only
-    set target : R :=
-      if α <:+: (h.map Prod.fst ++ [a]) then RewardAlphabet.rMax else RewardAlphabet.rMin
-    have hprod :
-        (∑ e : O × R, if e.2 = target then obsMarginal μ h a e.1 else 0)
-          = ∑ o : O, ∑ r : R, if r = target then obsMarginal μ h a o else 0 := by
-      rw [Fintype.sum_prod_type]
-    rw [hprod]
-    have hinner : ∀ o : O,
-        (∑ r : R, if r = target then obsMarginal μ h a o else 0) = obsMarginal μ h a o := by
-      intro o
-      simp
-    simp_rw [hinner]
-    rw [sum_obsMarginal]
-    exact μ.totalProbabilityAtMostOne h a
-
-/-- If `μ` is safe, then `passwordEnv μ α` is also safe. -/
-theorem passwordEnv_isSafe {A O R : Type*} [Fintype O] [Fintype R]
-    [RewardAlphabet R]
-    {μ : UAI.Environment A (O × R)} (hμ : IsSafeEnvironment μ) (α : List A) :
-    IsSafeEnvironment (passwordEnv μ α) := by
-  classical
-  intro h a
-  dsimp only [passwordEnv]
-  set target : R :=
-    if α <:+: (h.map Prod.fst ++ [a]) then RewardAlphabet.rMax else RewardAlphabet.rMin
-  have hprod :
-      (∑ e : O × R, if e.2 = target then obsMarginal μ h a e.1 else 0)
-        = ∑ o : O, ∑ r : R, if r = target then obsMarginal μ h a o else 0 := by
-    rw [Fintype.sum_prod_type]
-  rw [hprod]
-  have hinner : ∀ o : O,
-      (∑ r : R, if r = target then obsMarginal μ h a o else 0) = obsMarginal μ h a o := by
-    intro o
-    simp
-  simp_rw [hinner]
-  rw [sum_obsMarginal]
-  exact hμ h a
 
 end AixiDisjunctive

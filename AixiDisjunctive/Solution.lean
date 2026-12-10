@@ -18,10 +18,10 @@ open scoped ENNReal
 
 /-- **Main Challenge Theorem** (assembled from `L3`–`L7`). -/
 theorem aixi_minimal_reward_disjunctive_ae
-    {A O R : Type}
-    [Fintype A] [Nonempty A] [DecidableEq A] [Primcodable A]
+    {A O R : Type*}
+    [Fintype A] [Nontrivial A] [DecidableEq A] [Primcodable A]
     [MeasurableSpace A] [DiscreteMeasurableSpace A]
-    [Fintype O] [Primcodable O]
+    [Fintype O] [Nonempty O] [Primcodable O]
     [MeasurableSpace O] [DiscreteMeasurableSpace O]
     [Fintype R] [Primcodable R]
     [MeasurableSpace R] [DiscreteMeasurableSpace R]
@@ -31,17 +31,18 @@ theorem aixi_minimal_reward_disjunctive_ae
     (hμ_safe : IsSafeEnvironment μ)
     (hμ_comp : IsComputableEnvironment μ)
     (hμ_min : AlwaysMinimalReward μ)
-    {γ : ℝ} (hγ0 : 0 < γ) (hγ1 : γ < 1) :
-    ∀ᵐ ω ∂(trajectoryMeasure μ hμ_safe
-        (bayesianAixiAction (compSafeMixture U hU.isPrefixDecompressor) γ)),
+    {γ : ℝ} (hγ0 : 0 < γ) (hγ1 : γ < 1)
+    (π : UAI.History A (O × R) → A)
+    (hπ : IsOptimalActionPolicy
+      (bayesianUniversalEnv (compSafeMixture U hU.isPrefixDecompressor)) γ π) :
+    ∀ᵐ ω ∂(trajectoryMeasure μ hμ_safe π),
       actionStream ω ∈ (disjunctiveOmegaLanguage A).toSet := by
   classical
   let M := compSafeMixture (A := A) (E := O × R) U hU.isPrefixDecompressor
   let ξ := bayesianUniversalEnv M
-  let μComp : CompSafeEnv A (O × R) := ⟨μ, hμ_safe, hμ_comp⟩
-  have hL4 := L4_aixi_return_tendsto_zero_ae U hU μ hμ_safe hμ_comp hμ_min hγ0.le hγ1
-  have hL5 := L5_true_env_posterior_pos_ae U hU μ hμ_safe hμ_comp
-    (bayesianAixiAction M γ)
+  let μComp : CompSafeEnv A (O × R) := CompSafeEnv.mk μ hμ_safe hμ_comp
+  have hL4 := L4_aixi_return_tendsto_zero_ae U hU μ hμ_safe hμ_comp hμ_min hγ0.le hγ1 π hπ
+  have hL5 := L5_true_env_posterior_pos_ae U hU μ hμ_safe hμ_comp π
   filter_upwards [hL4, hL5] with ω hω_ret hω_post
   rcases hω_post with ⟨cμ, hcμ_pos, hcμ_bound⟩
   rw [mem_disjunctiveOmegaLanguage_iff]
@@ -53,9 +54,9 @@ theorem aixi_minimal_reward_disjunctive_ae
     intro h_empty
     have h0 := hα_never 0
     simp [h_empty] at h0
-  obtain ⟨hν_comp, hν_agree⟩ := L6_password_env_valid_and_agrees μ hμ_comp hμ_min α
+  obtain ⟨hν_comp, hν_agree⟩ := L6_password_env_valid_and_agrees μ hμ_comp α
   have hν_safe : IsSafeEnvironment (passwordEnv μ α) := passwordEnv_isSafe hμ_safe α
-  let νComp : CompSafeEnv A (O × R) := ⟨passwordEnv μ α, hν_safe, hν_comp⟩
+  let νComp : CompSafeEnv A (O × R) := CompSafeEnv.mk (passwordEnv μ α) hν_safe hν_comp
   have hwν_ne_top : M.weight νComp ≠ ⊤ :=
     Kolmogorov.complexityWeight_ne_top _
   have hwν_pos : 0 < M.weight νComp := by
@@ -68,31 +69,46 @@ theorem aixi_minimal_reward_disjunctive_ae
   have hγ_pow_pos : 0 < γ ^ (α.length - 1) / (1 - γ) :=
     div_pos (pow_pos hγ0 _) (sub_pos.mpr hγ1)
   have hδ_pos : 0 < δ := mul_pos (mul_pos hwν_real_pos hcμ_pos) hγ_pow_pos
+  have h_chron_muComp : chronMass (M.env μComp) = chronMass μ :=
+    chronMass_compSafeEnv_mk μ hμ_safe hμ_comp
+  have h_chron_nuComp : chronMass (M.env νComp) = chronMass (passwordEnv μ α) :=
+    chronMass_compSafeEnv_mk (passwordEnv μ α) hν_safe hν_comp
   have h_lower : ∀ t : ℕ, δ ≤ UAI.bestReturnForever ξ γ (prefixHistory ω t) := by
     intro t
     let h := prefixHistory ω t
     have hμ_le_one : M.weight μComp ≤ 1 := Kolmogorov.complexityWeight_le_one _
-    have h_chron_eq : chronMass νComp.val h = chronMass μComp.val h :=
-      hν_agree ω hα_never t
+    have h_chron_eq : chronMass (M.env νComp) h = chronMass (M.env μComp) h := by
+      rw [h_chron_nuComp, h_chron_muComp]
+      exact hν_agree ω hα_never t
     have h_post_mu_le_ratio :
-        posteriorWeight M μComp h ≤ chronMass μComp.val h / mixtureChronMass M h := by
+        posteriorWeight M μComp h ≤ chronMass (M.env μComp) h / mixtureChronMass M h := by
       unfold posteriorWeight
       rw [div_eq_mul_inv, div_eq_mul_inv]
       gcongr
-      calc M.weight μComp * chronMass μComp.val h
-          ≤ 1 * chronMass μComp.val h := by gcongr
-        _ = chronMass μComp.val h := one_mul _
+      calc M.weight μComp * chronMass (M.env μComp) h
+          ≤ 1 * chronMass (M.env μComp) h := by gcongr
+        _ = chronMass (M.env μComp) h := one_mul _
     have h_post_nu_lower :
         M.weight νComp * ENNReal.ofReal cμ ≤ posteriorWeight M νComp h := by
       calc M.weight νComp * ENNReal.ofReal cμ
           ≤ M.weight νComp * posteriorWeight M μComp h := by
             gcongr
             exact hcμ_bound t
-        _ ≤ M.weight νComp * (chronMass μComp.val h / mixtureChronMass M h) := by
+        _ ≤ M.weight νComp * (chronMass (M.env μComp) h / mixtureChronMass M h) := by
             gcongr
-        _ = (M.weight νComp * chronMass νComp.val h) / mixtureChronMass M h := by
+        _ = (M.weight νComp * chronMass (M.env νComp) h) / mixtureChronMass M h := by
             rw [h_chron_eq, div_eq_mul_inv, div_eq_mul_inv, mul_assoc]
         _ = posteriorWeight M νComp h := rfl
+    have h_mu_mass_pos : chronMass (M.env μComp) h ≠ 0 := by
+      intro hmass0
+      have hc_le := hcμ_bound t
+      have hc_eq0 : posteriorWeight M μComp h = 0 := by
+        unfold posteriorWeight
+        rw [hmass0, mul_zero, ENNReal.zero_div]
+      rw [hc_eq0, nonpos_iff_eq_zero, ENNReal.ofReal_eq_zero] at hc_le
+      linarith
+    have h_nu_mass_pos : chronMass (M.env νComp) h ≠ 0 := by
+      rwa [h_chron_eq]
     have h_post_nu_pos : mixtureChronMass M h ≠ 0 := by
       intro hmix0
       have hprod0 : M.weight μComp * chronMass (M.env μComp) h = 0 := by
@@ -122,9 +138,14 @@ theorem aixi_minimal_reward_disjunctive_ae
         exact h_post_nu_lower
       exact (ENNReal.toReal_le_toReal ENNReal.ofReal_ne_top h_post_nu_ne_top).mpr h_ofReal
         |>.trans' (by rw [ENNReal.toReal_ofReal (mul_nonneg ENNReal.toReal_nonneg hcμ_pos.le)])
+    have h_best_eq :
+        UAI.bestReturnForever (M.env νComp) γ h =
+          UAI.bestReturnForever (passwordEnv μ α) γ h :=
+      bestReturnForever_eq_of_chronMass_eq h_chron_nuComp γ h_nu_mass_pos
     have hL7 := L7_password_env_bestReturn_pos μ hμ_safe α hα_ne hγ0 hγ1 h
     have hL3 := L3_optimal_return_lower_bound M νComp
       rewardsInUnitInterval_percept hγ0.le hγ1 h
+    rw [h_best_eq] at hL3
     have h_mul1 :
         (M.weight νComp).toReal * cμ * (γ ^ (α.length - 1) / (1 - γ)) ≤
           (posteriorWeight M νComp h).toReal * (γ ^ (α.length - 1) / (1 - γ)) :=

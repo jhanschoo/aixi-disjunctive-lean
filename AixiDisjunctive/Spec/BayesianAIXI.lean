@@ -1,85 +1,114 @@
+import AixiDisjunctive.Spec.Basic
 import UAI.UniversalPrior.Mixtures
 import UAI.Agent.InfiniteHorizon
 
 /-!
-# Bayesian Universal Mixture Environment and Bayesian AIXI
+# Bayesian Universal Mixture Environment and Optimal Policies
 
 `UAI.WeightedMixture.combine` in `uai-lean` forms a static convex combination of one-step
 conditional probabilities `∑' i, w i * ν_i(e | h, a)` without updating weights `w(ν_i | h)` on
 the interaction history `h`. For genuine Bayesian reinforcement learning (Solomonoff / AIXI),
-the universal mixture `ξ` is the chronological mixture over history probabilities, whose
-conditional probabilities are the ratio `ξ(h · ae) / ξ(h)` — equivalently, weighting each
+the universal mixture `ξ` is the chronological mixture over history probabilities (`chronMass`),
+whose conditional probabilities are the ratio `ξ(h · ae) / ξ(h)` — equivalently, weighting each
 environment `ν_i` by its Bayesian posterior `w(ν_i | h) = w_i · ν_i(h) / ξ(h)`.
 
 This module defines:
-* `chronMass ν h`: the chronological probability `ν(h)` of history `h` under `ν`;
 * `mixtureChronMass M h`: the mixture history mass `ξ(h) = ∑' i, w_i · ν_i(h)`;
 * `posteriorWeight M i h`: the Bayesian posterior weight `w(ν_i | h)`;
 * `bayesianUniversalEnv M`: the proper chronological Bayesian mixture environment
   `ξ : Environment A E`;
-* `bayesianAixiAction M γ` and `bayesianAixiPolicy M γ`: greedy unbounded-horizon policies
-  acting against `bayesianUniversalEnv M`.
+* Chronological extensionality theorems (`bestReturnForever_eq_of_chronMass_eq`, etc.) showing
+  that values and optimal returns at any reachable history depend only on `chronMass`;
+* `IsOptimalActionPolicy ν γ f`: the class of all deterministic policies maximizing the
+  unbounded-horizon Bellman action-return (including `bayesianAixiAction M γ` as well as every
+  alternative tie-breaking rule).
 -/
 
 namespace AixiDisjunctive
 
+open Filter Topology
 open scoped ENNReal BigOperators
 
-section ChronologicalMass
+section ChronologicalExtensionality
 
 variable {A E : Type*} [Fintype E]
 
-/-- Auxiliary chronological probability mass starting from an already-accumulated prefix `acc`. -/
-noncomputable def chronMassAux (ν : UAI.Environment A E) (acc : UAI.History A E) :
-    UAI.History A E → ℝ≥0∞
-  | [] => 1
-  | (a, e) :: rest => ν.probability acc a e * chronMassAux ν (acc.extend a e) rest
+/-- Two environments with the same `chronMass` have identical one-step conditional probabilities
+at every reachable history (`chronMass ν₁ h ≠ 0`). -/
+theorem probability_eq_of_chronMass_eq
+    {ν₁ ν₂ : UAI.Environment A E} (heq : chronMass ν₁ = chronMass ν₂)
+    {h : UAI.History A E} (hh : chronMass ν₁ h ≠ 0) (a : A) (e : E) :
+    ν₁.probability h a e = ν₂.probability h a e := by
+  have h_ext : chronMass ν₁ (h.extend a e) = chronMass ν₂ (h.extend a e) :=
+    congr_fun heq (h.extend a e)
+  have h_base : chronMass ν₁ h = chronMass ν₂ h := congr_fun heq h
+  rw [chronMass_extend, chronMass_extend, ← h_base] at h_ext
+  rw [mul_comm (chronMass ν₁ h), mul_comm (chronMass ν₁ h)] at h_ext
+  exact (ENNReal.mul_left_inj hh (chronMass_ne_top ν₁ h)).mp h_ext
 
-/-- Chronological probability mass `ν(h)` of a finite interaction history `h`. -/
-noncomputable def chronMass (ν : UAI.Environment A E) (h : UAI.History A E) : ℝ≥0∞ :=
-  chronMassAux ν [] h
+/-- Finite-horizon expected return at any reachable history depends only on `chronMass`. -/
+theorem expectedReturn_eq_of_chronMass_eq [UAI.HasReward E]
+    {ν₁ ν₂ : UAI.Environment A E} (heq : chronMass ν₁ = chronMass ν₂)
+    (γ : ℝ) (π : UAI.Policy A E) :
+    ∀ (n : ℕ) {h : UAI.History A E}, chronMass ν₁ h ≠ 0 →
+      UAI.expectedReturn ν₁ γ π n h = UAI.expectedReturn ν₂ γ π n h := by
+  intro n
+  induction n with
+  | zero =>
+    intro h _
+    simp
+  | succ n ih =>
+    intro h hh
+    rw [UAI.expectedReturn_succ, UAI.expectedReturn_succ]
+    refine Finset.sum_congr rfl fun e _ => ?_
+    have hp := probability_eq_of_chronMass_eq heq hh (π (n + 1) h) e
+    by_cases hp0 : ν₁.probability h (π (n + 1) h) e = 0
+    · have hp0' : ν₂.probability h (π (n + 1) h) e = 0 := hp.symm.trans hp0
+      simp [UAI.Environment.probabilityReal, hp0, hp0']
+    · have hh' : chronMass ν₁ (h.extend (π (n + 1) h) e) ≠ 0 := by
+        rw [chronMass_extend]
+        exact mul_ne_zero hh hp0
+      simp only [UAI.Environment.probabilityReal, hp, ih hh']
 
-@[simp]
-theorem chronMass_empty (ν : UAI.Environment A E) : chronMass ν [] = 1 := rfl
+/-- Finite-horizon optimal return at any reachable history depends only on `chronMass`. -/
+theorem bestReturn_eq_of_chronMass_eq [Fintype A] [Nonempty A] [UAI.HasReward E]
+    {ν₁ ν₂ : UAI.Environment A E} (heq : chronMass ν₁ = chronMass ν₂)
+    (γ : ℝ) :
+    ∀ (n : ℕ) {h : UAI.History A E}, chronMass ν₁ h ≠ 0 →
+      UAI.bestReturn ν₁ γ n h = UAI.bestReturn ν₂ γ n h := by
+  intro n
+  induction n with
+  | zero =>
+    intro h _
+    simp
+  | succ n ih =>
+    intro h hh
+    rw [UAI.bestReturn_succ, UAI.bestReturn_succ]
+    have hfun : UAI.returnOfAction ν₁ γ n h = UAI.returnOfAction ν₂ γ n h := by
+      funext a
+      unfold UAI.returnOfAction
+      refine Finset.sum_congr rfl fun e _ => ?_
+      have hp := probability_eq_of_chronMass_eq heq hh a e
+      by_cases hp0 : ν₁.probability h a e = 0
+      · have hp0' : ν₂.probability h a e = 0 := hp.symm.trans hp0
+        simp [UAI.Environment.probabilityReal, hp0, hp0']
+      · have hh' : chronMass ν₁ (h.extend a e) ≠ 0 := by
+          rw [chronMass_extend]
+          exact mul_ne_zero hh hp0
+        simp only [UAI.Environment.probabilityReal, hp, ih hh']
+    rw [hfun]
 
-private theorem chronMassAux_append_singleton (ν : UAI.Environment A E)
-    (acc rest : UAI.History A E) (a : A) (e : E) :
-    chronMassAux ν acc (rest ++ [(a, e)]) =
-      chronMassAux ν acc rest * ν.probability (acc ++ rest) a e := by
-  induction rest generalizing acc with
-  | nil =>
-    simp [chronMassAux]
-  | cons hd tl ih =>
-    rcases hd with ⟨a', e'⟩
-    simp only [List.cons_append, chronMassAux]
-    rw [ih (acc.extend a' e'), UAI.History.extend, List.append_assoc, mul_assoc]
-    rfl
+/-- Unbounded-horizon optimal return at any reachable history depends only on `chronMass`. -/
+theorem bestReturnForever_eq_of_chronMass_eq [Fintype A] [Nonempty A] [UAI.HasReward E]
+    {ν₁ ν₂ : UAI.Environment A E} (heq : chronMass ν₁ = chronMass ν₂)
+    (γ : ℝ) {h : UAI.History A E} (hh : chronMass ν₁ h ≠ 0) :
+    UAI.bestReturnForever ν₁ γ h = UAI.bestReturnForever ν₂ γ h := by
+  unfold UAI.bestReturnForever UAI.bestReturnSeq
+  congr 1
+  funext n
+  exact bestReturn_eq_of_chronMass_eq heq γ n hh
 
-/-- Chain rule for chronological history mass: `ν(h · ae) = ν(h) · ν(e | h, a)`. -/
-@[simp]
-theorem chronMass_extend (ν : UAI.Environment A E) (h : UAI.History A E) (a : A) (e : E) :
-    chronMass ν (h.extend a e) = chronMass ν h * ν.probability h a e := by
-  simpa [chronMass, UAI.History.extend] using chronMassAux_append_singleton ν [] h a e
-
-/-- Chronological probability mass of any history is at most `1`. -/
-theorem chronMass_le_one (ν : UAI.Environment A E) (h : UAI.History A E) :
-    chronMass ν h ≤ 1 := by
-  induction h using List.reverseRecOn with
-  | nil => simp
-  | append_singleton h ae ih =>
-    rcases ae with ⟨a, e⟩
-    have hext : h ++ [(a, e)] = UAI.History.extend h a e := rfl
-    rw [hext, chronMass_extend]
-    calc chronMass ν h * ν.probability h a e
-        ≤ 1 * 1 := mul_le_mul' ih (ν.probability_le_one h a e)
-      _ = 1 := one_mul 1
-
-/-- Chronological probability mass is never `⊤`. -/
-theorem chronMass_ne_top (ν : UAI.Environment A E) (h : UAI.History A E) :
-    chronMass ν h ≠ ⊤ :=
-  ne_top_of_le_ne_top ENNReal.one_ne_top (chronMass_le_one ν h)
-
-end ChronologicalMass
+end ChronologicalExtensionality
 
 section BayesianMixture
 
@@ -186,7 +215,47 @@ section BayesianAIXI
 
 variable {A E ι : Type*} [Fintype A] [Nonempty A] [Fintype E] [UAI.HasReward E]
 
-/-- Greedy action taken by Bayesian AIXI (`AIξ`) with mixture `M` and discount `γ`. -/
+/-- A deterministic policy `f : UAI.History A E → A` is *optimal* for environment `ν` and
+discount `γ` if at every history `h`, its chosen action `f h` attains the optimal unbounded-horizon
+Bellman return (`Q^*_ν(h, f h) = V^*_ν(h)`). Unlike `UAI.bestActionForever`, this predicate imposes
+no particular tie-breaking convention when multiple actions are tied for the maximum. -/
+def IsOptimalActionPolicy (ν : UAI.Environment A E) (γ : ℝ)
+    (f : UAI.History A E → A) : Prop :=
+  ∀ h : UAI.History A E,
+    UAI.returnOfActionForever ν γ h (f h) = UAI.bestReturnForever ν γ h
+
+/-- Any policy attaining the optimal unbounded-horizon value `V^f_ν(h) = V^*_ν(h)` at all histories
+satisfies `IsOptimalActionPolicy ν γ f`. -/
+theorem isOptimalActionPolicy_of_expectedReturnForever_eq
+    {ν : UAI.Environment A E} {γ : ℝ}
+    (hb : UAI.RewardsInUnitInterval E) (hγ : 0 ≤ γ) (hγ1 : γ < 1)
+    {f : UAI.History A E → A}
+    (hf : ∀ h : UAI.History A E,
+      UAI.expectedReturnForever ν γ f h = UAI.bestReturnForever ν γ h) :
+    IsOptimalActionPolicy ν γ f := by
+  intro h
+  have ht1 : Tendsto (fun n => UAI.expectedReturnSeq ν γ f h (n + 1)) atTop
+      (𝓝 (UAI.expectedReturnForever ν γ f h)) :=
+    (UAI.tendsto_expectedReturnForever hb hγ hγ1 f h).comp (tendsto_add_atTop_nat 1)
+  have ht2 : Tendsto (fun n => UAI.expectedReturnSeq ν γ f h (n + 1)) atTop
+      (𝓝 (UAI.returnOfActionForever ν γ h (f h))) := by
+    have hfun : (fun n => UAI.expectedReturnSeq ν γ f h (n + 1)) =
+        fun n => ∑ e : E, ν.probabilityReal h (f h) e *
+          (UAI.reward e + γ * UAI.expectedReturnSeq ν γ f (h.extend (f h) e) n) := by
+      funext n
+      rfl
+    rw [hfun]
+    unfold UAI.returnOfActionForever
+    refine tendsto_finsetSum _ fun e _ => ?_
+    refine Tendsto.const_mul _ ?_
+    refine Tendsto.const_add _ ?_
+    rw [← hf (h.extend (f h) e)]
+    exact (UAI.tendsto_expectedReturnForever hb hγ hγ1 f (h.extend (f h) e)).const_mul γ
+  rw [← hf h]
+  exact tendsto_nhds_unique ht2 ht1
+
+/-- Canonical `Classical.choose` greedy action taken by Bayesian AIXI (`AIξ`) with mixture `M`
+and discount `γ`. -/
 noncomputable def bayesianAixiAction (M : UAI.WeightedMixture A E ι) (γ : ℝ) :
     UAI.History A E → A :=
   UAI.bestActionForever (bayesianUniversalEnv M) γ
@@ -195,6 +264,14 @@ noncomputable def bayesianAixiAction (M : UAI.WeightedMixture A E ι) (γ : ℝ)
 noncomputable def bayesianAixiPolicy (M : UAI.WeightedMixture A E ι) (γ : ℝ) :
     UAI.Policy A E :=
   UAI.bestPolicyForever (bayesianUniversalEnv M) γ
+
+/-- `bayesianAixiAction M γ` satisfies `IsOptimalActionPolicy` (witnessing non-vacuity of the
+class of `ξ`-optimal policies). -/
+theorem bayesianAixiAction_isOptimalActionPolicy
+    (M : UAI.WeightedMixture A E ι) {γ : ℝ}
+    (hb : UAI.RewardsInUnitInterval E) (hγ : 0 ≤ γ) (hγ1 : γ < 1) :
+    IsOptimalActionPolicy (bayesianUniversalEnv M) γ (bayesianAixiAction M γ) :=
+  fun h => UAI.returnOfActionForever_bestActionForever hb hγ hγ1 h
 
 end BayesianAIXI
 

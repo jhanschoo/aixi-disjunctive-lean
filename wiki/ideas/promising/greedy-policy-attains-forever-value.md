@@ -3,9 +3,9 @@
 - **Category:** `promising`
 - **Target Lemmas:** `L2_greedy_attains_bestReturnForever`, `L2b_bayesian_return_lower_bound`, `L4_aixi_return_tendsto_zero_ae`, `L5_true_env_posterior_pos_ae`
 
-## Strategy for `L2` (`expectedReturnForever ν γ (bestActionForever ν γ) h = bestReturnForever ν γ h`)
+## Strategy for `L2` (`expectedReturnForever ν γ f h = bestReturnForever ν γ h` for `hf : IsOptimalActionPolicy ν γ f`)
 
-1. Unroll `UAI.bestReturnForever ν γ h` once via `UAI.returnOfActionForever_bestActionForever` to get:
+1. Unroll `UAI.bestReturnForever ν γ h` once via `(hf h).symm` (`bestReturnForever ν γ h = returnOfActionForever ν γ h (f h)`) to get:
    `V^*(h) = ∑ e, ν(e | h, f h) * (r(e) + γ * V^*(h · (f h, e)))`.
 2. Induct on `n : ℕ` to show `|V^*(h) - expectedReturn ν γ (Policy.ofStationary f) n h| ≤ γ^n / (1 - γ)` uniformly over all `h`.
 3. Take `n → ∞` using `0 ≤ γ < 1` (`tendsto_pow_atTop_nhds_zero_of_lt_one`) and `UAI.tendsto_expectedReturnForever`.
