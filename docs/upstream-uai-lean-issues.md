@@ -175,8 +175,28 @@ On Lean / Mathlib `v4.35.0` (upgraded from upstream's `v4.32.2`), `ENNReal.le_ts
 
 ---
 
+## 8. [Critical Mathematical Bug for Negative Rewards] `expectedReturnForever` and `bestReturnForever` Use `⨆ n : ℕ` Instead of `lim_{n → ∞}`, Clamping Negative Returns to `0`
+
+### Affected Upstream Locations
+- `UAI/Returns/InfiniteHorizon.lean` (`expectedReturnForever`, lines 131–133)
+- `UAI/Optimality/InfiniteHorizon.lean` (`bestReturnForever`, lines 210–212; `returnOfActionForever`, lines 249–252)
+
+### Problem Description
+Upstream defines `expectedReturnForever` and `bestReturnForever` as the supremum `⨆ n : ℕ` over all finite horizons `n`—including `n = 0`, where `expectedReturn ν γ π 0 h = 0` and `bestReturn ν γ 0 h = 0`—relying on `RewardsInUnitInterval E` (`0 ≤ reward e ≤ 1`) to make finite-horizon returns monotone non-decreasing in `n`.
+
+If a user instantiates `HasReward E` with **any reward range dipping below `0`** (for instance `[-1, 0]`, the standard negative-reward convention in Martin, Everitt & Hutter 2016 and Leuenberger 2026), `expectedReturnForever` and `bestReturnForever` silently **clamp every non-positive trajectory to the `n = 0` empty-horizon value `0`**! As formally proved in [SpecAudit/AffineRewardsPositive.lean](../SpecAudit/AffineRewardsPositive.lean) (`uai_ciSup_neg_shift_clamps_and_breaks_bellman` and `uai_ciSup_neg_shift_blind_to_two_step_password`):
+1. On an environment always emitting reward `-1`, `bestReturn` converges to `-(1 - γ)⁻¹ < 0`, yet `bestReturnForever = 0`;
+2. `returnOfActionForever` evaluates to `-1` for every action, **breaking the Bellman fixed-point equation** (`bestReturnForever = 0 ≠ -1 = max_a returnOfActionForever`);
+3. No policy satisfies `returnOfActionForever ν γ h (f h) = bestReturnForever ν γ h`; and
+4. On a 2-step password environment with rewards in `[-1, 0]`, `returnOfActionForever` evaluates to `-1` for *every* initial action for all `0 < γ < 1`, blinding one-step lookahead to multi-step planning.
+
+### Proposed PR Fix
+Define infinite-horizon values for general bounded rewards `[r_min, r_max]` via the horizon limit `Filter.limUnder Filter.atTop` (which converges via Cauchy contraction for any bounded `[Fintype E]` reward function and `0 ≤ γ < 1`), and retain `expectedReturnForever_eq_ciSup` / `bestReturnForever_eq_ciSup` as characterization lemmas under `0 ≤ reward`. See `bestReturnLimAffine` and `bestReturnLimAffine_bellman` in [SpecAudit/AffineRewardsPositive.lean](../SpecAudit/AffineRewardsPositive.lean).
+
+---
+
 ## Suggested Upstream PR Sequence
 
 1. **PR 1 (Bugfix + Compatibility):** Lean `v4.35.0` `ENNReal.le_tsum` fix (#7) + usable finite-alphabet `HasReward (O × R)` instance (#3).
 2. **PR 2 (Core Mathematical Fix):** Chronological mass `chronMass`, Bayesian posterior weights `posteriorWeight`, and `bayesianUniversalEnv` fixing non-Bayesian mixing in `WeightedMixture.combine` and `UAI.aixi` (#1), plus chronological extensionality lemmas (#4).
-3. **PR 3 (Infinite-Horizon Optimality Completion):** `IsOptimalActionPolicy` (#5), proof of `expectedReturnForever_bestActionForever` (#2), and docstring clarification on horizon-independent vs. Markov stationary policies (#6).
+3. **PR 3 (Infinite-Horizon Optimality & Signed Rewards):** `IsOptimalActionPolicy` (#5), proof of `expectedReturnForever_bestActionForever` (#2), `limUnder atTop` infinite-horizon definition supporting negative rewards (#8), and docstring clarification on horizon-independent vs. Markov stationary policies (#6).

@@ -19,3 +19,4 @@
 - [2026-12-10 14:02 UTC] Posted `verified` note `wiki/ideas/verified/l5-true-posterior-positivity-verified.md`: L5 True Environment Posterior Positivity Verified via Martingale Convergence
 - [2026-12-10 14:03 UTC] Verified module `wiki/lean/BayesianValueConvergence.lean`: Prove L4 (aixi_return_tendsto_zero_ae): multi-symbol sub-probability Pinsker inequality, telescoping step-KL, L2 Bellman horizon induction, monotone convergence, L1, and L2 truncation.
 - [2026-12-10 14:03 UTC] Posted `verified` note `wiki/ideas/verified/l4-bayesian-value-convergence-verified.md`: L4 Bayesian AIXI Value Convergence to Zero Verified
+- [2026-12-10 17:28 UTC] Posted `verified` note `wiki/ideas/verified/affine-reward-transformations-phase-diagram.md`: Complete Phase Diagram of Affinely Transformed Reward Ranges & Open Problem 3 Solution
