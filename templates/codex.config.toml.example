@@ -1,0 +1,36 @@
+# Project-scoped OpenAI Codex CLI configuration template
+# Generated automatically into `.codex/config.toml` by `python3 scripts/setup_collaborator.py`
+
+[features]
+multi_agent = true
+hooks = true
+
+[agents]
+enabled = true
+# Tuned to workstation RAM (~4-8 GiB per Lean worker + 1 read-only critic thread)
+max_concurrent_threads_per_session = 3
+max_threads = 3
+max_depth = 2
+
+[agents.prover_measure]
+config_file = ".codex/agents/prover-measure.toml"
+description = "Track A Lean 4 prover (measure theory, Bellman returns, Bayesian posteriors: L2, L2b, L4, L5)."
+
+[agents.prover_computability]
+config_file = ".codex/agents/prover-computability.toml"
+description = "Track B Lean 4 prover (Partrec computability and password environments: L6, L7)."
+
+[agents.critic_verifier]
+config_file = ".codex/agents/critic-verifier.toml"
+description = "Clean-context mathematical critic and formal verification auditor."
+
+[mcp_servers.lean-lsp]
+command = "uvx"
+args = ["lean-lsp-mcp"]
+
+[mcp_servers.lean-lsp.env]
+LEAN_PROJECT_PATH = "/ABSOLUTE/PATH/TO/aixi-disjunctive-lean"
+
+[mcp_servers.aixi-verifier-mcp]
+command = "python3"
+args = ["/ABSOLUTE/PATH/TO/.local/share/aixi-disjunctive-verifier/mcp_verifier.py"]

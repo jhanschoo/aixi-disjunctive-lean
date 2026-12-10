@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "lean-lsp": {
+      "command": "uvx",
+      "args": ["lean-lsp-mcp"],
+      "env": {
+        "LEAN_PROJECT_PATH": "/ABSOLUTE/PATH/TO/aixi-disjunctive-lean"
+      }
+    },
+    "aixi-verifier-mcp": {
+      "command": "python3",
+      "args": ["/ABSOLUTE/PATH/TO/.local/share/aixi-disjunctive-verifier/mcp_verifier.py"]
+    }
+  }
+}

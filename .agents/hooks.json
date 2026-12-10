@@ -1,8 +1,9 @@
 {
   "frozen-spec-guard": {
+    "enabled": true,
     "PreToolUse": [
       {
-        "matcher": "edit_file|write_file",
+        "matcher": "edit_file|write_file|run_command",
         "hooks": [
           {
             "type": "command",
@@ -10,6 +11,13 @@
             "timeout": 10
           }
         ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 /home/jhanschoo/src/aixi-disjunctive-lean/scripts/guard_frozen_spec.py --stop-check",
+        "timeout": 10
       }
     ]
   }

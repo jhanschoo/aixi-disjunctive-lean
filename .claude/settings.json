@@ -1,0 +1,64 @@
+{
+  "env": {
+    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"
+  },
+  "permissions": {
+    "deny": [
+      "Edit(AixiDisjunctive/Spec/**)",
+      "Write(AixiDisjunctive/Spec/**)",
+      "Edit(AixiDisjunctive/Spec.lean)",
+      "Write(AixiDisjunctive/Spec.lean)",
+      "Edit(AixiDisjunctive/Challenge.lean)",
+      "Write(AixiDisjunctive/Challenge.lean)",
+      "Edit(vendor/uai-lean/**)",
+      "Write(vendor/uai-lean/**)",
+      "Edit(comparator.json)",
+      "Write(comparator.json)",
+      "Edit(lakefile.toml)",
+      "Write(lakefile.toml)",
+      "Edit(lake-manifest.json)",
+      "Write(lake-manifest.json)",
+      "Edit(lean-toolchain)",
+      "Write(lean-toolchain)",
+      "Edit(.agents/hooks.json)",
+      "Write(.agents/hooks.json)",
+      "Edit(.claude/settings.json)",
+      "Write(.claude/settings.json)",
+      "Edit(.codex/hooks.json)",
+      "Write(.codex/hooks.json)",
+      "Edit(scripts/guard_frozen_spec.py)",
+      "Write(scripts/guard_frozen_spec.py)",
+      "Edit(scripts/guard_claude_codex.py)",
+      "Write(scripts/guard_claude_codex.py)",
+      "Edit(scripts/frozen_spec_manifest.json)",
+      "Write(scripts/frozen_spec_manifest.json)",
+      "Edit(scripts/verify_local.py)",
+      "Write(scripts/verify_local.py)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|MultiEdit|Write|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PROJECT_DIR:-.}\"/scripts/guard_claude_codex.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PROJECT_DIR:-.}\"/scripts/guard_claude_codex.py --stop-check",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

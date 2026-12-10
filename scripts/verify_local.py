@@ -219,8 +219,20 @@ def run_sweep(imports: list[str], module_pred: str, allow_sorry: bool = False,
 
 
 def check_spec() -> int:
+    if os.environ.get("ALLOW_SPEC_REVISION") != "1":
+        guard = os.path.join(REPO, "scripts", "guard_frozen_spec.py")
+        mproc = subprocess.run(
+            [sys.executable, guard, "--verify-manifest"],
+            cwd=REPO,
+            capture_output=True,
+            text=True,
+        )
+        if mproc.returncode != 0:
+            sys.stderr.write(mproc.stderr or mproc.stdout)
+            return 1
     spec_files = [
         os.path.join(REPO, "AixiDisjunctive", "Spec.lean"),
+        os.path.join(REPO, "AixiDisjunctive", "Challenge.lean"),
     ]
     for root, _, files in os.walk(os.path.join(REPO, "AixiDisjunctive", "Spec")):
         for fn in sorted(files):
