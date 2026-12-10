@@ -11,11 +11,11 @@ Target Theorem (`AixiDisjunctive.Challenge`):
 | `L2_greedy_attains_bestReturnForever` | Track A | **VERIFIED** | `wiki/lean/GreedyAttainment.lean`, `AixiDisjunctive/Proofs/GreedyAttainment.lean` & `Decomposition.lean` |
 | `L2b_bayesian_return_lower_bound` | Track A | **VERIFIED** | `wiki/lean/BayesianReturnLowerBound.lean`, `AixiDisjunctive/Proofs/BayesianReturnLowerBound.lean` & `Decomposition.lean` |
 | `L3_optimal_return_lower_bound` | Track A | **VERIFIED** | Proved in `Decomposition.lean` from `L2` and `L2b` (`0` `sorry`s) |
-| `L4_aixi_return_tendsto_zero_ae` | Track A | `sorry` | Leike Cor. 4.20 value convergence + `L1` (`wiki/lean/TrajectoryCylinder.lean` banked) |
-| `L5_true_env_posterior_pos_ae` | Track A | `sorry` | True environment posterior positivity (`w(μ \| h_{<t}) ≥ c > 0` a.e.) |
+| `L4_aixi_return_tendsto_zero_ae` | Track A | **VERIFIED** | `wiki/lean/BayesianValueConvergence.lean`, `AixiDisjunctive/Proofs/BayesianValueConvergence.lean` & `Decomposition.lean` |
+| `L5_true_env_posterior_pos_ae` | Track A | **VERIFIED** | `wiki/lean/TruePosteriorPositivity.lean`, `AixiDisjunctive/Proofs/TruePosteriorPositivity.lean` & `Decomposition.lean` |
 | `L6_password_env_valid_and_agrees` | Track B | **VERIFIED** | `wiki/lean/PasswordComputability.lean`, `AixiDisjunctive/Proofs/PasswordComputability.lean` & `Decomposition.lean` |
 | `L7_password_env_bestReturn_pos` | Track B | **VERIFIED** | `wiki/lean/PasswordValue.lean`, `AixiDisjunctive/Proofs/PasswordValue.lean` & `Decomposition.lean` |
-| `aixi_minimal_reward_disjunctive_ae` | Assembly | **VERIFIED (modulo L4, L5)** | Top-level proof by contradiction complete in `Solution.lean` |
+| `aixi_minimal_reward_disjunctive_ae` | Assembly | **VERIFIED (`0` `sorry`s)** | Complete proof verified in `Solution.lean` |
 
 ## Rules for Merging into `wiki/`
 

@@ -15,3 +15,7 @@
 - [2026-12-10 11:49 UTC] Posted `verified` note `wiki/ideas/verified/l2b-bayesian-return-and-cylinder-verified.md`: L2b Bayesian Return Lower Bound and Trajectory Cylinder Formula Verified
 - [2026-12-10 11:49 UTC] Posted `verified` note `wiki/ideas/verified/l6-password-computability-verified.md`: L6 Password Environment Computability and Prefix Agreement Verified
 - [2026-12-10 12:33 UTC] Progress checkpoint (8 sorrys remaining): Close L2, L2b (and L3), L6, and L7 in AixiDisjunctive/Decomposition.lean via AixiDisjunctive/Proofs/*.lean, reducing remaining sorry declarations from 8 to 3 (L4, L5, and aixi_minimal_reward_disjunctive_ae).
+- [2026-12-10 14:02 UTC] Verified module `wiki/lean/TruePosteriorPositivity.lean`: Prove L5 (true_env_posterior_pos_ae): discrete prefix-projection filtration likelihood-ratio supermartingale and Doob a.e. convergence yielding uniform positive posterior lower bound along trajectories.
+- [2026-12-10 14:02 UTC] Posted `verified` note `wiki/ideas/verified/l5-true-posterior-positivity-verified.md`: L5 True Environment Posterior Positivity Verified via Martingale Convergence
+- [2026-12-10 14:03 UTC] Verified module `wiki/lean/BayesianValueConvergence.lean`: Prove L4 (aixi_return_tendsto_zero_ae): multi-symbol sub-probability Pinsker inequality, telescoping step-KL, L2 Bellman horizon induction, monotone convergence, L1, and L2 truncation.
+- [2026-12-10 14:03 UTC] Posted `verified` note `wiki/ideas/verified/l4-bayesian-value-convergence-verified.md`: L4 Bayesian AIXI Value Convergence to Zero Verified
