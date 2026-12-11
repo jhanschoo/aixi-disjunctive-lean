@@ -1,0 +1,159 @@
+From 2d822e886f15a2f36f1fb5e23b9dc57674ccf958 Mon Sep 17 00:00:00 2001
+From: AI Agent of Johannes Choo <jhanschoo@gmail.com>
+Date: Fri, 11 Dec 2026 13:06:08 +0800
+Subject: [PATCH 1/3] fix(setup,mixtures): support Lean v4.35.0 and finite
+ product rewards
+
+---
+ UAI/Agent/FiniteHorizon.lean     |  1 +
+ UAI/Agent/InfiniteHorizon.lean   |  1 +
+ UAI/Returns/FiniteHorizon.lean   |  6 +++---
+ UAI/Setup/Environments.lean      |  4 ++--
+ UAI/Setup/Rewards.lean           | 34 ++++++++++++++++++++++++++++----
+ UAI/UniversalPrior/Mixtures.lean |  2 +-
+ 6 files changed, 38 insertions(+), 10 deletions(-)
+
+diff --git a/UAI/Agent/FiniteHorizon.lean b/UAI/Agent/FiniteHorizon.lean
+index 82694ba..210580b 100644
+--- a/UAI/Agent/FiniteHorizon.lean
++++ b/UAI/Agent/FiniteHorizon.lean
+@@ -116,6 +116,7 @@ theorem aixiFinite_isOptimal {γ : ℝ} (hγ : 0 ≤ γ) (n : ℕ) (h : History
+               (aixiFinite U hU z env γ) n h :=
+   bestPolicy_isOptimal hγ n h
+ 
++omit [Fintype A] [Nonempty A] [HasReward E] in
+ /-- **The environment AIXI reasons with dominates every candidate**, scaled by
+ the complexity weight of that candidate's index.
+ 
+diff --git a/UAI/Agent/InfiniteHorizon.lean b/UAI/Agent/InfiniteHorizon.lean
+index 9ebc622..58cdb49 100644
+--- a/UAI/Agent/InfiniteHorizon.lean
++++ b/UAI/Agent/InfiniteHorizon.lean
+@@ -115,6 +115,7 @@ theorem bestReturnForever_aixi_le {γ : ℝ} (hb : RewardsInUnitInterval E)
+       ≤ maxPossibleReturn γ :=
+   bestReturnForever_le_maxPossible hb hγ hγ1 h
+ 
++omit [Fintype A] [Nonempty A] [HasReward E] in
+ /-- **The environment AIXI reasons with dominates every candidate**, scaled by
+ the complexity weight of that candidate's index.
+ 
+diff --git a/UAI/Returns/FiniteHorizon.lean b/UAI/Returns/FiniteHorizon.lean
+index dba3456..fec3ab6 100644
+--- a/UAI/Returns/FiniteHorizon.lean
++++ b/UAI/Returns/FiniteHorizon.lean
+@@ -46,9 +46,9 @@ So the split is deliberate, and the conversion is sound precisely because of
+ and quietly corrupt every computation.
+ -/
+ 
+-import Mathlib.Data.ENNReal.Basic
+-import Mathlib.Data.ENNReal.Real
+-import Mathlib.Data.ENNReal.BigOperators
++import Mathlib.Basic.ENNReal.Basic
++import Mathlib.Basic.ENNReal.Real
++import Mathlib.Basic.ENNReal.BigOperators
+ import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+ import Mathlib.Algebra.Order.BigOperators.Group.Finset
+ import Mathlib.Algebra.Ring.GeomSum
+diff --git a/UAI/Setup/Environments.lean b/UAI/Setup/Environments.lean
+index 2606897..88f9a13 100644
+--- a/UAI/Setup/Environments.lean
++++ b/UAI/Setup/Environments.lean
+@@ -58,7 +58,7 @@ Rewards and returns, by contrast, are plain reals -- see
+ `Returns/FiniteHorizon.lean` for why that split is deliberate.
+ -/
+ 
+-import Mathlib.Data.ENNReal.Basic
++import Mathlib.Basic.ENNReal.Basic
+ import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+ import UAI.Setup.Histories
+ 
+@@ -138,7 +138,7 @@ def deterministic [DecidableEq E] (f : History A E → A → E) :
+     have heq : (∑ e : E, if e = f h a then (1 : ℝ≥0∞) else 0) = 1 := by
+       have := Finset.sum_eq_single_of_mem
+         (f := fun e => if e = f h a then (1 : ℝ≥0∞) else 0)
+-        (f h a) (Finset.mem_univ _) (fun b _ hb => if_neg hb)
++        (f h a) (Finset.mem_univ _) (fun b _ hb => by simp [hb])
+       simpa using this
+     simp [heq]
+ 
+diff --git a/UAI/Setup/Rewards.lean b/UAI/Setup/Rewards.lean
+index fa90984..4e2914f 100644
+--- a/UAI/Setup/Rewards.lean
++++ b/UAI/Setup/Rewards.lean
+@@ -33,7 +33,7 @@ below.
+ -/
+ 
+ import Mathlib.Data.Fintype.Basic
+-import Mathlib.Data.Real.Basic
++import Mathlib.Basic.Real.Basic
+ 
+ namespace UAI
+ 
+@@ -48,10 +48,15 @@ class HasReward (E : Type*) where
+ 
+ export HasReward (reward)
+ 
+-/-- The textbook percept type: a pair of (what you saw, how good it was).
++/-- The textbook percept type: a pair of (what you saw, how good it was), over a
++real-valued second component.
+ 
+-Provided so a reader expecting the usual `e = (o, r)` presentation can have it.
+-Nothing in the development requires percepts to have this shape. -/
++Provided for backwards compatibility and for readers expecting the usual
++`e = (o, r)` presentation with `r : ℝ`. Note, however, that `Environment A E`
++and all downstream return, optimality, and universal-prior definitions require
++`[Fintype E]`: because `ℝ` is infinite, `O × ℝ` has no `Fintype` instance when
++`O` is non-empty. For usable finite-alphabet observation-reward products `O × R`,
++see `instHasRewardProdOfHasReward` below. -/
+ instance instHasRewardProd {O : Type*} : HasReward (O × ℝ) where
+   reward := Prod.snd
+ 
+@@ -59,6 +64,21 @@ instance instHasRewardProd {O : Type*} : HasReward (O × ℝ) where
+ @[simp]
+ theorem reward_prod {O : Type*} (o : O) (r : ℝ) : reward (o, r) = r := rfl
+ 
++/-- Usable finite-alphabet product percepts `O × R` where `R` carries a
++`HasReward R` valuation.
++
++Because `Environment A E` requires `[Fintype E]` to sum probabilities over all
++percepts, a finite reward alphabet `R` (with `[Fintype O]` and `[Fintype R]`)
++gives `[Fintype (O × R)]`, whereas `O × ℝ` does not. -/
++instance instHasRewardProdOfHasReward {O R : Type*} [HasReward R] :
++    HasReward (O × R) where
++  reward p := reward p.2
++
++/-- Scoring a product percept `(o, r)` with `[HasReward R]` reads off `reward r`. -/
++@[simp]
++theorem reward_prod_of_hasReward {O R : Type*} [HasReward R] (o : O) (r : R) :
++    reward (o, r) = reward r := rfl
++
+ /-- `RewardsInUnitInterval E` says every possible score lies between 0 and 1.
+ 
+ ## Why this is a hypothesis and not a type
+@@ -96,4 +116,10 @@ theorem RewardsInUnitInterval.le_one {E : Type*} [HasReward E]
+     reward e ≤ 1 :=
+   (hb e).2
+ 
++/-- Product percepts `O × R` inherit `[0, 1]` reward bounds from `R`. -/
++theorem rewardsInUnitInterval_prod {O R : Type*} [HasReward R]
++    (hb : RewardsInUnitInterval R) :
++    RewardsInUnitInterval (O × R) :=
++  fun p => hb p.2
++
+ end UAI
+diff --git a/UAI/UniversalPrior/Mixtures.lean b/UAI/UniversalPrior/Mixtures.lean
+index 4ca882e..f6f0489 100644
+--- a/UAI/UniversalPrior/Mixtures.lean
++++ b/UAI/UniversalPrior/Mixtures.lean
+@@ -121,7 +121,7 @@ things is at most the whole sum". -/
+ theorem weight_mul_le_combine (M : WeightedMixture A E ι) (i : ι)
+     (h : History A E) (a : A) (e : E) :
+     M.weight i * (M.env i).probability h a e ≤ (M.combine).probability h a e :=
+-  ENNReal.le_tsum i
++  ENNReal.le_tsum (f := fun j => M.weight j * (M.env j).probability h a e) i
+ 
+ end WeightedMixture
+ 
+-- 
+2.53.0
+

@@ -325,7 +325,8 @@ theorem isComputableEnvironment_of_sourceList_sum
       rw [Encodable.encodek]
       rfl
     rw [he2]
-    simp
+    simp only [Encodable.decode_nat, Part.coe_some, Part.bind_some, PFun.coe_val,
+      Part.map_some, Encodable.encode_nat, Part.some_inj]
     exact congr_arg₂ approxν (congr_arg Prod.fst hd2) (congr_arg Prod.snd hd2)
   rw [heval]
   exact Part.mem_some _

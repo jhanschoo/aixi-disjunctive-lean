@@ -860,11 +860,13 @@ private theorem ennreal_ofReal_sq_prefixHistory_eq_sum_indicator {A E : Type*}
     exact absurd (Finset.mem_univ σ₀) hnot
 
 private theorem measurable_ennreal_ofReal_sq_prefixHistory {A E : Type*}
-    [Fintype A] [Fintype E]
+    [Finite A] [Finite E]
     [MeasurableSpace A] [DiscreteMeasurableSpace A]
     [MeasurableSpace E] [DiscreteMeasurableSpace E]
     (g : UAI.History A E → ℝ) (t : ℕ) :
     Measurable (fun ω : ℕ → A × E => ENNReal.ofReal (g (prefixHistory ω t) ^ 2)) := by
+  cases nonempty_fintype A
+  cases nonempty_fintype E
   rw [ennreal_ofReal_sq_prefixHistory_eq_sum_indicator g t]
   exact Finset.measurable_sum _ fun σ _ =>
     measurable_const.indicator (measurableSet_prefixHistory_eq t (List.ofFn σ))

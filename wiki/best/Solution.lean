@@ -1,14 +1,17 @@
+/-
+Copyright (c) 2026 AIXI Disjunctive Formalization Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: AIXI Disjunctive Formalization Contributors
+-/
 import AixiDisjunctive.Spec
 import AixiDisjunctive.Decomposition
 
 /-!
-# Candidate Solution for `AixiDisjunctive.aixi_minimal_reward_disjunctive_ae`
+# Solution for `AixiDisjunctive.aixi_minimal_reward_disjunctive_ae`
 
-This module must prove the exact theorem statement in `AixiDisjunctive.Challenge` using only
-standard Lean axioms (`propext`, `Quot.sound`, `Classical.choice`). Currently the top-level
-proof-by-contradiction assembly is complete and verified against `Decomposition.lean` (`L1`–`L7`);
-once `L2`, `L2b`, `L4`, `L5`, `L6`, and `L7` are closed in `Decomposition.lean`, `lake comparator`
-will accept this solution.
+This module proves the exact theorem statement in `AixiDisjunctive.Challenge` using only standard
+Lean axioms (`propext`, `Quot.sound`, `Classical.choice`), assembling the completed modular proof
+decomposition (`L1`–`L7`) from `AixiDisjunctive.Decomposition` with zero `sorry`s.
 -/
 
 namespace AixiDisjunctive

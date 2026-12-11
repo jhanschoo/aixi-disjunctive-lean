@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 AIXI Disjunctive Formalization Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: AIXI Disjunctive Formalization Contributors
+-/
 import AixiDisjunctive.Spec
 import AixiDisjunctive.Decomposition
 

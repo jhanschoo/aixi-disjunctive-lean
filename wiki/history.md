@@ -20,3 +20,4 @@
 - [2026-12-10 14:03 UTC] Verified module `wiki/lean/BayesianValueConvergence.lean`: Prove L4 (aixi_return_tendsto_zero_ae): multi-symbol sub-probability Pinsker inequality, telescoping step-KL, L2 Bellman horizon induction, monotone convergence, L1, and L2 truncation.
 - [2026-12-10 14:03 UTC] Posted `verified` note `wiki/ideas/verified/l4-bayesian-value-convergence-verified.md`: L4 Bayesian AIXI Value Convergence to Zero Verified
 - [2026-12-10 17:28 UTC] Posted `verified` note `wiki/ideas/verified/affine-reward-transformations-phase-diagram.md`: Complete Phase Diagram of Affinely Transformed Reward Ranges & Open Problem 3 Solution
+- [2026-12-11 07:32 UTC] CHALLENGE SOLVED (`lake comparator` passed): Zero-sorry, zero-warning formal proof of AixiDisjunctive.aixi_minimal_reward_disjunctive_ae (L1-L7) using standard Lean axioms only.

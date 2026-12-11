@@ -1,7 +1,14 @@
+/-
+Copyright (c) 2026 AIXI Disjunctive Formalization Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: AIXI Disjunctive Formalization Contributors
+-/
 import AixiDisjunctive.Proofs.BayesianReturnLowerBound
+import AixiDisjunctive.Proofs.BayesianValueConvergence
 import AixiDisjunctive.Proofs.GreedyAttainment
 import AixiDisjunctive.Proofs.PasswordComputability
 import AixiDisjunctive.Proofs.PasswordValue
+import AixiDisjunctive.Proofs.TruePosteriorPositivity
 import AixiDisjunctive.Spec
 import UAI.Returns.InfiniteHorizon
 
@@ -16,17 +23,18 @@ Section 5 of Leuenberger (2026), split across two parallel research tracks:
 * **Track A (Measure Theory, Value Convergence & Bayesian Posteriors)**:
   * `L1_minimal_return_eq_zero` (**PROVED**) — minimal-reward environments give value `0` at every
     reachable history;
-  * `L2_greedy_attains_bestReturnForever` — any `IsOptimalActionPolicy` attains
+  * `L2_greedy_attains_bestReturnForever` (**PROVED**) — any `IsOptimalActionPolicy` attains
     `bestReturnForever`;
-  * `L2b_bayesian_return_lower_bound` — single-term posterior lower bound on
+  * `L2b_bayesian_return_lower_bound` (**PROVED**) — single-term posterior lower bound on
     `expectedReturnForever`;
   * `L3_optimal_return_lower_bound` (**PROVED from L2 & L2b**) — `w(ν|h) · V^*_ν(h) ≤ V^*_ξ(h)`;
-  * `L4_aixi_return_tendsto_zero_ae` — `V^*_ξ(h_{<t}) → 0` `μ^π`-a.e. (Leike Cor. 4.20);
-  * `L5_true_env_posterior_pos_ae` — `w(μ | h_{<t})` stays bounded above `0` `μ^f`-a.e.
+  * `L4_aixi_return_tendsto_zero_ae` (**PROVED**) — `V^*_ξ(h_{<t}) → 0` `μ^π`-a.e.
+    (Leike Cor. 4.20);
+  * `L5_true_env_posterior_pos_ae` (**PROVED**) — `w(μ | h_{<t})` stays bounded above `0` `μ^f`-a.e.
 * **Track B (Computability & Password-Protected Environments)**:
-  * `L6_password_env_valid_and_agrees` — `passwordEnv μ α` has computable chronological mass and
-    matches `μ` on prefix mass whenever `α` has not appeared;
-  * `L7_password_env_bestReturn_pos` — optimal value of `passwordEnv μ α` is at least
+  * `L6_password_env_valid_and_agrees` (**PROVED**) — `passwordEnv μ α` has computable
+    chronological mass and matches `μ` on prefix mass whenever `α` has not appeared;
+  * `L7_password_env_bestReturn_pos` (**PROVED**) — optimal value of `passwordEnv μ α` is at least
     `γ^(α.length - 1) / (1 - γ)` whenever `α ≠ []`.
 
 Note: `L1` is also archived as a standalone verified module in `wiki/lean/MinimalValue.lean`.
@@ -517,8 +525,8 @@ theorem L4_aixi_return_tendsto_zero_ae
         (fun t => UAI.bestReturnForever
           (bayesianUniversalEnv (compSafeMixture U hU.isPrefixDecompressor))
           γ (prefixHistory ω t))
-        atTop (𝓝 0) := by
-  sorry
+        atTop (𝓝 0) :=
+  Proofs.aixi_return_tendsto_zero_ae U hU μ hμ_safe hμ_comp hμ_min hγ0 hγ1 π hπ
 
 /-- **L5 (Track A)**: Along trajectories of a safe computable environment `μ`, the Bayesian
 posterior weight of `μ`'s equivalence class in `compSafeMixture` remains bounded away from `0`
@@ -541,8 +549,8 @@ theorem L5_true_env_posterior_pos_ae
       ∃ c : ℝ, 0 < c ∧ ∀ t : ℕ,
         ENNReal.ofReal c ≤
           posteriorWeight (compSafeMixture U hU.isPrefixDecompressor)
-            (CompSafeEnv.mk μ hμ_safe hμ_comp) (prefixHistory ω t) := by
-  sorry
+            (CompSafeEnv.mk μ hμ_safe hμ_comp) (prefixHistory ω t) :=
+  Proofs.true_env_posterior_pos_ae U hU μ hμ_safe hμ_comp f
 
 end TrackA
 

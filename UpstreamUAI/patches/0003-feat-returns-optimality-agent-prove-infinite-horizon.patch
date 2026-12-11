@@ -1,0 +1,1324 @@
+From 3067e4d0cc73deee187b98b9d0691e623b9b1637 Mon Sep 17 00:00:00 2001
+From: AI Agent of Johannes Choo <jhanschoo@gmail.com>
+Date: Fri, 11 Dec 2026 15:13:02 +0800
+Subject: [PATCH 3/3] feat(returns,optimality,agent): prove infinite-horizon
+ attainment and support signed rewards
+
+---
+ UAI/Agent/InfiniteHorizon.lean      | 115 ++++--
+ UAI/Optimality/InfiniteHorizon.lean | 562 +++++++++++++++++++++-------
+ UAI/Returns/InfiniteHorizon.lean    | 273 +++++++++++---
+ UAI/Setup/Policies.lean             |  34 +-
+ 4 files changed, 752 insertions(+), 232 deletions(-)
+
+diff --git a/UAI/Agent/InfiniteHorizon.lean b/UAI/Agent/InfiniteHorizon.lean
+index 037aeda..dd9e258 100644
+--- a/UAI/Agent/InfiniteHorizon.lean
++++ b/UAI/Agent/InfiniteHorizon.lean
+@@ -7,7 +7,7 @@
+ 
+     aixi  =  the policy that acts greedily with respect to
+              the best achievable return over an unbounded future,
+-             computed against the complexity-weighted universal environment
++             computed against the complexity-weighted Bayesian universal environment
+ 
+ In Lean, one line.
+ 
+@@ -22,33 +22,36 @@ finite-horizon approximation.
+ infinite future at once, via the Bellman fixed-point equation proved in
+ `Optimality/InfiniteHorizon.lean`. There is no horizon to be at.
+ 
+-## AIXI is stationary
++## AIXI is horizon-independent
+ 
+ `returnOfActionForever` carries no horizon argument, so `aixi` returns the same
+-action whenever the same history recurs. This is proved below by `rfl`.
++action whenever called at the same history regardless of remaining budget `n`
++(`Policy.ofHorizonIndependent`). This is proved below by `rfl`.
++
++Note on terminology: in MDP theory, "stationary" usually means Markovian (`S → A`);
++here `aixi` still depends on the full interaction history `h`, so `aixi_stationary`
++expresses **horizon-independence** rather than Markovianness.
+ 
+ Two consequences worth noting:
+ 
+-1. It recovers the standard fact that **discounted infinite-horizon problems
+-   admit stationary optimal policies**, here as an output of the construction
+-   rather than an assumption.
++1. It recovers the standard fact that discounted infinite-horizon problems
++   admit **horizon-independent** optimal policies, here as an output of the
++   construction rather than an assumption.
+ 
+ 2. It means the infinite-horizon return theory of `Returns/InfiniteHorizon.lean`
+-   -- which is restricted to stationary policies, and where that restriction
+-   looked like a limitation -- applies to exactly this agent.
++   -- which is restricted to horizon-independent policies -- applies directly to
++   this agent, yielding full rollout attainment (`expectedReturnForever_aixi`).
+ 
+ ## Honest scope, again
+ 
+-Everything proved here is optimality **with respect to the universal
++Everything proved here is optimality **with respect to the Bayesian universal
+ environment**. Since that environment is what defines the agent, these results
+-are close to true by construction. They do **not** say AIXI performs well
+-against the true environment.
+-
+-That stronger claim is not proved here, and is known to fail in general: Leike &
+-Hutter, *Bad Universal Priors and Notions of Optimality* (COLT 2015), show that
+-adversarial choices of reference machine make AIXI misbehave drastically, and
+-that no invariance theorem is known for AIXI (unlike for Kolmogorov complexity
+-itself).
++show internal Bellman optimality and posterior return lower bounds relative to
++`ξ`. They do **not** say AIXI performs well against the true environment in
++general: Leike & Hutter, *Bad Universal Priors and Notions of Optimality*
++(COLT 2015), show that adversarial choices of reference machine make AIXI
++misbehave drastically, and that no invariance theorem is known for AIXI (unlike
++for Kolmogorov complexity itself).
+ -/
+ 
+ import UAI.Optimality.InfiniteHorizon
+@@ -57,6 +60,8 @@ import UAI.UniversalPrior.SimpleWeights
+ 
+ namespace UAI
+ 
++open Filter Topology
++
+ variable {A E : Type*} [Fintype A] [Nonempty A] [Fintype E] [HasReward E]
+ 
+ section ComplexityWeighted
+@@ -74,14 +79,13 @@ action-return. -/
+     aixi U hU z env γ n h
+       = bestActionForever (universalEnvironment U hU z env) γ h := rfl
+ 
+-/-- **AIXI is stationary**: the horizon argument is ignored entirely.
+-
+-Proved by `rfl`, because `bestActionForever` simply has no horizon parameter to
+-depend on. -/
++/-- **AIXI is horizon-independent**: the remaining-horizon argument is ignored
++entirely (while still depending on the full history `h`). -/
+ theorem aixi_stationary (γ : ℝ) (m n : ℕ) (h : History A E) :
+     aixi U hU z env γ m h = aixi U hU z env γ n h := rfl
+ 
+-/-- **AIXI's action attains the best unbounded-horizon return.** -/
++/-- **AIXI's action attains the best unbounded-horizon return** (one-step
++Bellman attainment). -/
+ theorem returnOfActionForever_aixi {γ : ℝ} (hb : RewardsInUnitInterval E)
+     (hγ : 0 ≤ γ) (hγ1 : γ < 1) (h : History A E) :
+     returnOfActionForever (universalEnvironment U hU z env) γ h
+@@ -89,6 +93,22 @@ theorem returnOfActionForever_aixi {γ : ℝ} (hb : RewardsInUnitInterval E)
+       = bestReturnForever (universalEnvironment U hU z env) γ h :=
+   returnOfActionForever_bestActionForever hb hγ hγ1 h
+ 
++/-- **AIXI satisfies `IsOptimalActionPolicy`** under the universal environment,
++for arbitrary signed rewards whenever `0 ≤ γ < 1`. -/
++theorem aixi_isOptimalActionPolicy {γ : ℝ} (hγ : 0 ≤ γ) (hγ1 : γ < 1) :
++    IsOptimalActionPolicy (universalEnvironment U hU z env) γ
++      (bestActionForever (universalEnvironment U hU z env) γ) :=
++  bestActionForever_isOptimalActionPolicy hγ hγ1
++
++/-- **AIXI attains the optimal unbounded-horizon rollout return** under the
++universal environment, for arbitrary signed rewards whenever `0 ≤ γ < 1`. -/
++theorem expectedReturnForever_aixi {γ : ℝ} (hγ : 0 ≤ γ) (hγ1 : γ < 1)
++    (h : History A E) :
++    expectedReturnForever (universalEnvironment U hU z env) γ
++        (bestActionForever (universalEnvironment U hU z env) γ) h
++      = bestReturnForever (universalEnvironment U hU z env) γ h :=
++  expectedReturnForever_bestActionForever hγ hγ1 h
++
+ /-- **The Bellman fixed-point equation holds for AIXI's value function.**
+ 
+ This is the theorem that makes `aixi` a well-defined infinite-horizon object
+@@ -100,7 +120,7 @@ theorem aixi_bellman {γ : ℝ} (hb : RewardsInUnitInterval E) (hγ : 0 ≤ γ)
+           (returnOfActionForever (universalEnvironment U hU z env) γ h) :=
+   bestReturnForever_bellman hb hγ hγ1 h
+ 
+-/-- **No stationary policy beats AIXI's value** under the universal
++/-- **No horizon-independent policy beats AIXI's value** under the universal
+ environment. -/
+ theorem expectedReturnForever_le_aixi {γ : ℝ} (hb : RewardsInUnitInterval E)
+     (hγ : 0 ≤ γ) (hγ1 : γ < 1) (f : History A E → A) (h : History A E) :
+@@ -108,7 +128,8 @@ theorem expectedReturnForever_le_aixi {γ : ℝ} (hb : RewardsInUnitInterval E)
+       ≤ bestReturnForever (universalEnvironment U hU z env) γ h :=
+   expectedReturnForever_le_bestReturnForever hb hγ hγ1 f h
+ 
+-/-- **AIXI's value is bounded** by the maximum return that is possible at all. -/
++/-- **AIXI's value is bounded** by the maximum return that is possible at all
++under `[0, 1]` rewards. -/
+ theorem bestReturnForever_aixi_le {γ : ℝ} (hb : RewardsInUnitInterval E)
+     (hγ : 0 ≤ γ) (hγ1 : γ < 1) (h : History A E) :
+     bestReturnForever (universalEnvironment U hU z env) γ h
+@@ -123,10 +144,10 @@ scaled by its Bayesian posterior weight `w(x | h)`.
+ Restated here for discoverability; the underlying fact is in
+ `UniversalPrior/ComplexityWeights.lean`.
+ 
+-Note carefully what this does *and does not* give: it bounds the shortfall in
+-**one-step probabilities**. Turning that into a bound on **returns** -- which is
+-what a genuine performance guarantee would require -- does not follow
+-discussed in the Roadmap in `README.md`. -/
++With chronological Bayesian updating (`bayesianCombine`) and infinite-horizon
++rollout attainment (`expectedReturnForever_bestActionForever`), this now upgrades
++all the way to finite- and infinite-horizon **return** domination: see
++`aixiFinite_return_dominates` and `aixi_bestReturnForever_dominates` below. -/
+ theorem aixi_dominates (x : Kolmogorov.BitString) (h : History A E) (a : A)
+     (e : E) :
+     (complexityMixture U hU z env).posteriorWeight x h * (env x).probability h a e
+@@ -142,6 +163,44 @@ theorem aixi_chronMass_dominates (x : Kolmogorov.BitString) (h : History A E) :
+       ≤ (universalEnvironment U hU z env).chronMass h :=
+   complexityWeight_mul_chronMass_le_universal U hU z env x h
+ 
++/-- **Infinite-horizon Bayesian optimal return domination**: for `[0, 1]`
++rewards and `0 ≤ γ < 1`, weighting any candidate `env x`'s optimal
++unbounded-horizon return by its Bayesian posterior weight `w(x | h)` is bounded
++above by AIXI's optimal value `bestReturnForever` under the universal
++environment. -/
++theorem aixi_bestReturnForever_dominates {γ : ℝ}
++    (hb : RewardsInUnitInterval E) (hγ : 0 ≤ γ) (hγ1 : γ < 1)
++    (x : Kolmogorov.BitString) (h : History A E) :
++    ((complexityMixture U hU z env).posteriorWeight x h).toReal *
++        bestReturnForever (env x) γ h
++      ≤ bestReturnForever (universalEnvironment U hU z env) γ h := by
++  let M := complexityMixture U hU z env
++  let f := bestActionForever (env x) γ
++  have hret :
++      (M.posteriorWeight x h).toReal * expectedReturnForever (env x) γ f h
++        ≤ expectedReturnForever (universalEnvironment U hU z env) γ f h := by
++    have ht_lhs : Tendsto
++        (fun n : ℕ => (M.posteriorWeight x h).toReal *
++          expectedReturnSeq (env x) γ f h n)
++        atTop
++        (𝓝 ((M.posteriorWeight x h).toReal *
++          expectedReturnForever (env x) γ f h)) :=
++      (tendsto_expectedReturnForever_of_lt_one hγ hγ1 f h).const_mul _
++    have ht_rhs : Tendsto
++        (expectedReturnSeq (universalEnvironment U hU z env) γ f h)
++        atTop
++        (𝓝 (expectedReturnForever (universalEnvironment U hU z env) γ f h)) :=
++      tendsto_expectedReturnForever_of_lt_one hγ hγ1 f h
++    exact le_of_tendsto_of_tendsto ht_lhs ht_rhs
++      (Eventually.of_forall fun n =>
++        M.posteriorWeight_mul_expectedReturn_le x hb hγ f n h)
++  calc (M.posteriorWeight x h).toReal * bestReturnForever (env x) γ h
++      = (M.posteriorWeight x h).toReal * expectedReturnForever (env x) γ f h := by
++          rw [expectedReturnForever_bestActionForever hγ hγ1 h]
++    _ ≤ expectedReturnForever (universalEnvironment U hU z env) γ f h := hret
++    _ ≤ bestReturnForever (universalEnvironment U hU z env) γ h :=
++          expectedReturnForever_le_bestReturnForever_of_lt_one hγ hγ1 f h
++
+ end ComplexityWeighted
+ 
+ section SimpleWeighted
+diff --git a/UAI/Optimality/InfiniteHorizon.lean b/UAI/Optimality/InfiniteHorizon.lean
+index 58d79b5..c0fd726 100644
+--- a/UAI/Optimality/InfiniteHorizon.lean
++++ b/UAI/Optimality/InfiniteHorizon.lean
+@@ -13,47 +13,27 @@ This is the equation that defines what AIXI *is*, in the prose sense. It has no
+ base case and no counting down: the value at a history is defined in terms of
+ the value at the next histories, all at once.
+ 
+-## Why we did not need the Banach fixed-point theorem
+-
+-The textbook route to a fixed-point value function is: set up the bounded
+-functions `History → ℝ` as a complete metric space, prove the Bellman operator
+-is a `γ`-contraction on it, and apply Banach. That is real machinery.
+-
+-None of it is needed here, because of one observation:
+-
+-> `bestReturn ν γ n h` is **monotone** in `n`.
+-
+-Compare `expectedReturn_mono_horizon_of_stationary`, where monotonicity had to
+-be restricted to stationary policies because a fixed erratic policy can behave
+-worse with more time. `bestReturn` has no such problem: it does not follow a
+-fixed policy at all, it re-maximises over actions at every horizon, so more
+-horizon can only help.
+-
+-Monotone plus bounded gives convergence, exactly as in `Returns/`. The fixed
+-point then falls out of a limit-interchange argument (below) rather than a
+-contraction argument.
+-
+-## The limit interchange, in words
+-
+-The Bellman equation is proved by two inequalities.
+-
+-**Easy direction (`≤`).** Every bounded-horizon best return is a maximum over
+-actions of `returnOfAction`, and each of those is at most the corresponding
+-unbounded-horizon action-return, because `bestReturn n ≤ bestReturnForever`
+-pointwise. Take the supremum over `n`. Pure monotonicity, no limits.
+-
+-**Hard direction (`≥`).** Fix an action `a`. Rather than chase epsilons:
+-
+-1. `bestReturn n (h·ae)` converges to `bestReturnForever (h·ae)` -- proved in
+-   this file.
+-2. Finite sums and multiplication by constants are continuous, so
+-   `returnOfAction n h a` converges to `returnOfActionForever h a`.
+-3. But every term satisfies `returnOfAction n h a ≤ bestReturnForever h`.
+-4. A convergent sequence bounded above by a constant has its limit bounded by
+-   that constant. So `returnOfActionForever h a ≤ bestReturnForever h`.
+-5. True for every action, hence for the maximum.
+-
+-Step 4 is why no epsilon argument appears anywhere.
++## Limit definition for arbitrary signed rewards, and attainment
++
++Because the percept alphabet `E` is finite (`[Fintype E]`), rewards are
++automatically bounded in magnitude by `∑ e : E, |reward e|`. When `0 ≤ γ < 1`,
++consecutive finite-horizon optimal returns differ by at most
++`(∑ e : E, |reward e|) * γ^n`, so `bestReturnSeq ν γ h` is Cauchy and converges
++to its limit `bestReturnForever ν γ h := limUnder atTop (bestReturnSeq ν γ h)`
++for **arbitrary signed rewards** (including negative rewards such as `[-1, 0]`,
++where defining by `⨆ n : ℕ` would erroneously clamp negative values to `0`).
++
++When rewards additionally satisfy `RewardsInUnitInterval E`, `bestReturnSeq` is
++monotone non-decreasing and `bestReturnForever` agrees with `⨆ n : ℕ`
++(`bestReturnForever_eq_ciSup`).
++
++In addition to one-step attainment (`returnOfActionForever_bestActionForever`),
++we introduce `IsOptimalActionPolicy ν γ f` (capturing all optimal deterministic
++policies regardless of tie-breaking rule) and prove **full infinite-horizon
++rollout attainment**:
++`expectedReturnForever ν γ f h = bestReturnForever ν γ h` for every policy `f`
++satisfying `IsOptimalActionPolicy ν γ f` (and in particular for
++`bestActionForever ν γ`), for all signed rewards whenever `0 ≤ γ < 1`.
+ -/
+ 
+ import UAI.Returns.InfiniteHorizon
+@@ -70,12 +50,8 @@ section Bounds
+ 
+ variable {ν : Environment A E} {γ : ℝ}
+ 
+-/-- The best return is bounded by the geometric sum, exactly as any single
+-policy's return is.
+-
+-Proved directly rather than deduced from `expectedReturn_le_geometricSum`,
+-because the best return is a maximisation and not the return of any one fixed
+-policy. The proof is structurally the same induction. -/
++/-- The best return is bounded by the geometric sum, when rewards lie in
++`[0, 1]`. -/
+ theorem bestReturn_le_geometricSum (hb : RewardsInUnitInterval E) (hγ : 0 ≤ γ) :
+     ∀ (n : ℕ) (h : History A E),
+       bestReturn ν γ n h ≤ ∑ i ∈ Finset.range n, γ ^ i := by
+@@ -116,7 +92,8 @@ theorem bestReturn_le_geometricSum (hb : RewardsInUnitInterval E) (hγ : 0 ≤ 
+         _ = γ * (∑ i ∈ Finset.range n, γ ^ i) + 1 := one_mul _
+         _ = ∑ i ∈ Finset.range (n + 1), γ ^ i := geom_sum_succ.symm
+ 
+-/-- The best return is bounded uniformly in the horizon. -/
++/-- The best return is bounded uniformly in the horizon, when rewards lie in
++`[0, 1]`. -/
+ theorem bestReturn_le_maxPossible (hb : RewardsInUnitInterval E) (hγ : 0 ≤ γ)
+     (hγ1 : γ < 1) (n : ℕ) (h : History A E) :
+     bestReturn ν γ n h ≤ maxPossibleReturn γ := by
+@@ -129,11 +106,7 @@ theorem bestReturn_le_maxPossible (hb : RewardsInUnitInterval E) (hγ : 0 ≤ γ
+     _ ≤ ∑' i : ℕ, γ ^ i := hpartial
+     _ = maxPossibleReturn γ := tsum_geometric_of_lt_one hγ hγ1
+ 
+-/-- The best return is never negative.
+-
+-Proved by comparison with a concrete policy: the constant policy achieves a
+-non-negative return, and the best return is at least what any policy
+-achieves. -/
++/-- The best return is never negative, when rewards lie in `[0, 1]`. -/
+ theorem bestReturn_nonneg (hb : RewardsInUnitInterval E) (hγ : 0 ≤ γ) :
+     ∀ (n : ℕ) (h : History A E), 0 ≤ bestReturn ν γ n h := by
+   intro n h
+@@ -149,16 +122,8 @@ theorem bestReturn_nonneg (hb : RewardsInUnitInterval E) (hγ : 0 ≤ γ) :
+           (Policy.const (Classical.arbitrary A)) (m + 1) h
+       linarith
+ 
+-/-- **The best return is monotone in the horizon.**
+-
+-This is the key fact that makes the whole infinite-horizon development possible
+-without a contraction argument, and it is worth contrasting with
+-`expectedReturn_mono_horizon_of_stationary`, which had to be restricted.
+-
+-The value of a *fixed* policy need not be monotone, because a non-stationary
+-policy may behave differently -- possibly worse -- when given more time. The
+-*best* value has no such problem: at each horizon it maximises afresh, so
+-additional horizon can only expand the set of achievable outcomes. -/
++/-- **The best return is monotone in the horizon**, when rewards lie in
++`[0, 1]`. -/
+ theorem bestReturn_mono_horizon (hb : RewardsInUnitInterval E) (hγ : 0 ≤ γ) :
+     ∀ (n : ℕ) (h : History A E),
+       bestReturn ν γ n h ≤ bestReturn ν γ (n + 1) h := by
+@@ -187,11 +152,105 @@ section Unbounded
+ 
+ variable {ν : Environment A E} {γ : ℝ}
+ 
++private theorem abs_sup'_sub_sup'_le {ι : Type*} (s : Finset ι) (hs : s.Nonempty)
++    (f g : ι → ℝ) {C : ℝ} (hfg : ∀ x ∈ s, |f x - g x| ≤ C) :
++    |s.sup' hs f - s.sup' hs g| ≤ C := by
++  have h1 : s.sup' hs f ≤ s.sup' hs g + C := by
++    refine Finset.sup'_le hs _ fun x hx => ?_
++    have hle : f x - g x ≤ C := (abs_le.mp (hfg x hx)).2
++    have hgx : g x ≤ s.sup' hs g := Finset.le_sup' g hx
++    linarith
++  have h2 : s.sup' hs g ≤ s.sup' hs f + C := by
++    refine Finset.sup'_le hs _ fun x hx => ?_
++    have hle : g x - f x ≤ C := by linarith [(abs_le.mp (hfg x hx)).1]
++    have hfx : f x ≤ s.sup' hs f := Finset.le_sup' f hx
++    linarith
++  exact abs_sub_le_iff.mpr ⟨by linarith, by linarith⟩
++
+ /-- The bounded-horizon best returns, viewed as a sequence in the horizon. -/
+ noncomputable def bestReturnSeq (ν : Environment A E) (γ : ℝ)
+     (h : History A E) : ℕ → ℝ :=
+   fun n => bestReturn ν γ n h
+ 
++/-- Uniform difference bound between consecutive horizons of `bestReturnSeq`,
++valid for **arbitrary signed rewards** (`[Fintype E]`). -/
++theorem abs_bestReturnSeq_succ_sub_le (hγ : 0 ≤ γ) :
++    ∀ (n : ℕ) (h : History A E),
++      |bestReturnSeq ν γ h (n + 1) - bestReturnSeq ν γ h n|
++        ≤ (∑ e' : E, |reward e'|) * γ ^ n := by
++  let B : ℝ := ∑ e' : E, |reward e'|
++  have hB_nonneg : 0 ≤ B := Finset.sum_nonneg fun _ _ => abs_nonneg _
++  intro n
++  induction n with
++  | zero =>
++    intro h
++    rw [pow_zero, mul_one]
++    change |bestReturn ν γ 1 h - bestReturn ν γ 0 h| ≤ B
++    rw [bestReturn_succ, bestReturn_zero,
++      ← Finset.sup'_const (Finset.univ_nonempty (α := A)) (0 : ℝ)]
++    refine abs_sup'_sub_sup'_le Finset.univ Finset.univ_nonempty _ _ fun a _ => ?_
++    have hzero : returnOfAction ν γ 0 h a - 0 = ∑ e : E, ν.probabilityReal h a e * reward e := by
++      simp [returnOfAction]
++    rw [hzero]
++    calc |∑ e : E, ν.probabilityReal h a e * reward e|
++        ≤ ∑ e : E, |ν.probabilityReal h a e * reward e| :=
++          Finset.abs_sum_le_sum_abs _ _
++      _ = ∑ e : E, ν.probabilityReal h a e * |reward e| := by
++          refine Finset.sum_congr rfl fun e _ => ?_
++          rw [abs_mul, abs_of_nonneg (ν.probabilityReal_nonneg h a e)]
++      _ ≤ ∑ e : E, ν.probabilityReal h a e * B := by
++          refine Finset.sum_le_sum fun e _ => ?_
++          refine mul_le_mul_of_nonneg_left ?_ (ν.probabilityReal_nonneg h a e)
++          exact Finset.single_le_sum (fun e' _ => abs_nonneg (reward e')) (Finset.mem_univ e)
++      _ = (∑ e : E, ν.probabilityReal h a e) * B := by rw [← Finset.sum_mul]
++      _ ≤ 1 * B := mul_le_mul_of_nonneg_right (ν.sum_probabilityReal_le_one h a) hB_nonneg
++      _ = B := one_mul B
++  | succ n ih =>
++    intro h
++    change |bestReturn ν γ (n + 2) h - bestReturn ν γ (n + 1) h| ≤ B * γ ^ (n + 1)
++    rw [bestReturn_succ, bestReturn_succ]
++    refine abs_sup'_sub_sup'_le Finset.univ Finset.univ_nonempty _ _ fun a _ => ?_
++    have hdiff : returnOfAction ν γ (n + 1) h a - returnOfAction ν γ n h a =
++        ∑ e : E, ν.probabilityReal h a e * γ *
++          (bestReturnSeq ν γ (h.extend a e) (n + 1) -
++            bestReturnSeq ν γ (h.extend a e) n) := by
++      unfold returnOfAction
++      rw [← Finset.sum_sub_distrib]
++      refine Finset.sum_congr rfl fun e _ => ?_
++      change ν.probabilityReal h a e *
++            (reward e + γ * bestReturnSeq ν γ (h.extend a e) (n + 1)) -
++          ν.probabilityReal h a e *
++            (reward e + γ * bestReturnSeq ν γ (h.extend a e) n) = _
++      ring
++    rw [hdiff]
++    have hstep_nonneg : 0 ≤ B * γ ^ (n + 1) :=
++      mul_nonneg hB_nonneg (pow_nonneg hγ (n + 1))
++    calc |∑ e : E, ν.probabilityReal h a e * γ *
++            (bestReturnSeq ν γ (h.extend a e) (n + 1) -
++              bestReturnSeq ν γ (h.extend a e) n)|
++        ≤ ∑ e : E, |ν.probabilityReal h a e * γ *
++            (bestReturnSeq ν γ (h.extend a e) (n + 1) -
++              bestReturnSeq ν γ (h.extend a e) n)| :=
++          Finset.abs_sum_le_sum_abs _ _
++      _ = ∑ e : E, ν.probabilityReal h a e *
++            (γ * |bestReturnSeq ν γ (h.extend a e) (n + 1) -
++              bestReturnSeq ν γ (h.extend a e) n|) := by
++          refine Finset.sum_congr rfl fun e _ => ?_
++          rw [abs_mul, abs_mul, abs_of_nonneg (ν.probabilityReal_nonneg h a e),
++            abs_of_nonneg hγ, mul_assoc]
++      _ ≤ ∑ e : E, ν.probabilityReal h a e * (B * γ ^ (n + 1)) := by
++          refine Finset.sum_le_sum fun e _ => ?_
++          refine mul_le_mul_of_nonneg_left ?_ (ν.probabilityReal_nonneg h a e)
++          calc γ * |bestReturnSeq ν γ (h.extend a e) (n + 1) -
++                  bestReturnSeq ν γ (h.extend a e) n|
++              ≤ γ * (B * γ ^ n) := mul_le_mul_of_nonneg_left (ih _) hγ
++            _ = B * γ ^ (n + 1) := by rw [pow_succ']; ring
++      _ = (∑ e : E, ν.probabilityReal h a e) * (B * γ ^ (n + 1)) := by
++          rw [← Finset.sum_mul]
++      _ ≤ 1 * (B * γ ^ (n + 1)) :=
++          mul_le_mul_of_nonneg_right (ν.sum_probabilityReal_le_one h a) hstep_nonneg
++      _ = B * γ ^ (n + 1) := one_mul _
++
+ theorem bestReturnSeq_monotone (hb : RewardsInUnitInterval E) (hγ : 0 ≤ γ)
+     (h : History A E) :
+     Monotone (bestReturnSeq ν γ h) :=
+@@ -204,35 +263,99 @@ theorem bestReturnSeq_bddAbove (hb : RewardsInUnitInterval E) (hγ : 0 ≤ γ)
+   rintro x ⟨n, rfl⟩
+   exact bestReturn_le_maxPossible hb hγ hγ1 n h
+ 
+-/-- **The best achievable return over an unbounded future.**
++/-- **The best achievable return over an unbounded future**, defined via the
++horizon limit `limUnder atTop` (supporting arbitrary signed bounded rewards,
++including negative rewards).
+ 
+ This is the value function AIXI maximises. -/
+ noncomputable def bestReturnForever (ν : Environment A E) (γ : ℝ)
+     (h : History A E) : ℝ :=
+-  ⨆ n : ℕ, bestReturnSeq ν γ h n
++  limUnder atTop (bestReturnSeq ν γ h)
++
++/-- **General signed-reward convergence**: for *any* `HasReward E` (including
++negative rewards) and `0 ≤ γ < 1`, finite-horizon optimal returns converge to
++`bestReturnForever ν γ h`. -/
++theorem tendsto_bestReturnForever_of_lt_one (hγ : 0 ≤ γ) (hγ1 : γ < 1)
++    (h : History A E) :
++    Tendsto (bestReturnSeq ν γ h) atTop (𝓝 (bestReturnForever ν γ h)) := by
++  have hdist : ∀ n : ℕ,
++      dist (bestReturnSeq ν γ h n) (bestReturnSeq ν γ h (n + 1)) ≤
++        (∑ e' : E, |reward e'|) * γ ^ n := by
++    intro n
++    rw [Real.dist_eq, abs_sub_comm]
++    exact abs_bestReturnSeq_succ_sub_le hγ n h
++  have hcauchy : CauchySeq (bestReturnSeq ν γ h) :=
++    cauchySeq_of_le_geometric γ (∑ e' : E, |reward e'|) hγ1 hdist
++  obtain ⟨L, hL⟩ := cauchySeq_tendsto_of_complete hcauchy
++  unfold bestReturnForever
++  rwa [hL.limUnder_eq]
++
++/-- Uniform magnitude bound on `bestReturnForever` for arbitrary signed rewards
++and `0 ≤ γ < 1`. -/
++theorem abs_bestReturnForever_le (hγ : 0 ≤ γ) (hγ1 : γ < 1)
++    (h : History A E) :
++    |bestReturnForever ν γ h| ≤ (∑ e' : E, |reward e'|) / (1 - γ) := by
++  have hdist : ∀ n : ℕ,
++      dist (bestReturnSeq ν γ h n) (bestReturnSeq ν γ h (n + 1)) ≤
++        (∑ e' : E, |reward e'|) * γ ^ n := by
++    intro n
++    rw [Real.dist_eq, abs_sub_comm]
++    exact abs_bestReturnSeq_succ_sub_le hγ n h
++  have h0 : bestReturnSeq ν γ h 0 = 0 := by simp [bestReturnSeq]
++  have hle := dist_le_of_le_geometric_of_tendsto₀ γ (∑ e' : E, |reward e'|) hγ1 hdist
++    (tendsto_bestReturnForever_of_lt_one hγ hγ1 h)
++  simpa [h0, Real.dist_eq] using hle
++
++/-- **Soundness (unbounded horizon, arbitrary signed rewards)**: no
++horizon-independent policy beats the best return when `0 ≤ γ < 1`. -/
++theorem expectedReturnForever_le_bestReturnForever_of_lt_one (hγ : 0 ≤ γ)
++    (hγ1 : γ < 1) (f : History A E → A) (h : History A E) :
++    expectedReturnForever ν γ f h ≤ bestReturnForever ν γ h :=
++  le_of_tendsto_of_tendsto
++    (tendsto_expectedReturnForever_of_lt_one hγ hγ1 f h)
++    (tendsto_bestReturnForever_of_lt_one hγ hγ1 h)
++    (Eventually.of_forall fun n =>
++      expectedReturn_le_bestReturn hγ (Policy.ofStationary f) n h)
++
++/-- For `[0, 1]` rewards and `0 ≤ γ < 1`, `bestReturnForever` coincides with the
++supremum `⨆ n : ℕ, bestReturnSeq ν γ h n`. -/
++theorem bestReturnForever_eq_ciSup (hb : RewardsInUnitInterval E) (hγ : 0 ≤ γ)
++    (hγ1 : γ < 1) (h : History A E) :
++    bestReturnForever ν γ h = ⨆ n : ℕ, bestReturnSeq ν γ h n :=
++  tendsto_nhds_unique
++    (tendsto_bestReturnForever_of_lt_one hγ hγ1 h)
++    (tendsto_atTop_ciSup (bestReturnSeq_monotone hb hγ h)
++      (bestReturnSeq_bddAbove hb hγ hγ1 h))
+ 
+ theorem bestReturn_le_forever (hb : RewardsInUnitInterval E) (hγ : 0 ≤ γ)
+     (hγ1 : γ < 1) (n : ℕ) (h : History A E) :
+-    bestReturn ν γ n h ≤ bestReturnForever ν γ h :=
+-  le_ciSup (bestReturnSeq_bddAbove hb hγ hγ1 h) n
++    bestReturn ν γ n h ≤ bestReturnForever ν γ h := by
++  rw [bestReturnForever_eq_ciSup hb hγ hγ1 h]
++  exact le_ciSup (bestReturnSeq_bddAbove hb hγ hγ1 h) n
+ 
+ theorem bestReturnForever_le_maxPossible (hb : RewardsInUnitInterval E)
+     (hγ : 0 ≤ γ) (hγ1 : γ < 1) (h : History A E) :
+-    bestReturnForever ν γ h ≤ maxPossibleReturn γ :=
+-  ciSup_le fun n => bestReturn_le_maxPossible hb hγ hγ1 n h
++    bestReturnForever ν γ h ≤ maxPossibleReturn γ := by
++  rw [bestReturnForever_eq_ciSup hb hγ hγ1 h]
++  exact ciSup_le fun n => bestReturn_le_maxPossible hb hγ hγ1 n h
+ 
+-/-- **The bounded-horizon best returns converge to the unbounded one.** -/
++/-- **The bounded-horizon best returns converge to the unbounded one.**
++
++Retained for backwards compatibility under `RewardsInUnitInterval E`; see
++`tendsto_bestReturnForever_of_lt_one` for the general signed-reward version. -/
+ theorem tendsto_bestReturnForever (hb : RewardsInUnitInterval E) (hγ : 0 ≤ γ)
+     (hγ1 : γ < 1) (h : History A E) :
+-    Tendsto (bestReturnSeq ν γ h) atTop (𝓝 (bestReturnForever ν γ h)) :=
+-  tendsto_atTop_ciSup (bestReturnSeq_monotone hb hγ h)
++    Tendsto (bestReturnSeq ν γ h) atTop (𝓝 (bestReturnForever ν γ h)) := by
++  rw [bestReturnForever_eq_ciSup hb hγ hγ1 h]
++  exact tendsto_atTop_ciSup (bestReturnSeq_monotone hb hγ h)
+     (bestReturnSeq_bddAbove hb hγ hγ1 h)
+ 
+-/-- **Soundness (unbounded horizon)**: no stationary policy beats the best
+-return. -/
++/-- **Soundness (unbounded horizon)**: no horizon-independent policy beats the
++best return. -/
+ theorem expectedReturnForever_le_bestReturnForever (hb : RewardsInUnitInterval E)
+     (hγ : 0 ≤ γ) (hγ1 : γ < 1) (f : History A E → A) (h : History A E) :
+     expectedReturnForever ν γ f h ≤ bestReturnForever ν γ h := by
++  rw [expectedReturnForever_eq_ciSup hb hγ hγ1 f h]
+   refine ciSup_le fun n => ?_
+   refine le_trans
+     (expectedReturn_le_bestReturn hγ (Policy.ofStationary f) n h) ?_
+@@ -267,12 +390,18 @@ theorem returnOfActionForever_nonneg (hb : RewardsInUnitInterval E) (hγ : 0 ≤
+     mul_nonneg hγ (bestReturnForever_nonneg hb hγ hγ1 (h.extend a e))
+   linarith
+ 
+-/-- **Step 2 of the interchange**: the bounded-horizon action-returns converge to
+-the unbounded one.
++/-- Bounded-horizon action-returns converge to `returnOfActionForever`, for
++**arbitrary signed rewards** and `0 ≤ γ < 1`. -/
++theorem tendsto_returnOfActionForever_of_lt_one (hγ : 0 ≤ γ) (hγ1 : γ < 1)
++    (h : History A E) (a : A) :
++    Tendsto (fun n => returnOfAction ν γ n h a) atTop
++      (𝓝 (returnOfActionForever ν γ h a)) := by
++  refine tendsto_finsetSum _ fun e _ => ?_
++  refine Tendsto.const_mul _ ?_
++  refine Tendsto.const_add _ ?_
++  exact (tendsto_bestReturnForever_of_lt_one hγ hγ1 (h.extend a e)).const_mul γ
+ 
+-Built from continuity: finite sums are continuous, multiplication by a constant
+-is continuous, and the inner best returns converge by
+-`tendsto_bestReturnForever`. -/
++/-- **Step 2 of the interchange** (under `RewardsInUnitInterval E`). -/
+ theorem tendsto_returnOfActionForever (hb : RewardsInUnitInterval E)
+     (hγ : 0 ≤ γ) (hγ1 : γ < 1) (h : History A E) (a : A) :
+     Tendsto (fun n => returnOfAction ν γ n h a) atTop
+@@ -290,10 +419,17 @@ theorem returnOfAction_le_bestReturnForever (hb : RewardsInUnitInterval E)
+   le_trans (returnOfAction_le_bestReturn ν γ n h a)
+     (bestReturn_le_forever hb hγ hγ1 (n + 1) h)
+ 
+-/-- **Step 4 of the interchange**: therefore the *limit* is bounded by it too.
++/-- No single action beats `bestReturnForever`, for **arbitrary signed rewards**
++and `0 ≤ γ < 1`. -/
++theorem returnOfActionForever_le_bestReturnForever_of_lt_one (hγ : 0 ≤ γ)
++    (hγ1 : γ < 1) (h : History A E) (a : A) :
++    returnOfActionForever ν γ h a ≤ bestReturnForever ν γ h :=
++  le_of_tendsto_of_tendsto
++    (tendsto_returnOfActionForever_of_lt_one hγ hγ1 h a)
++    ((tendsto_bestReturnForever_of_lt_one hγ hγ1 h).comp (tendsto_add_atTop_nat 1))
++    (Eventually.of_forall fun n => returnOfAction_le_bestReturn ν γ n h a)
+ 
+-This is where the limit interchange actually happens, and `le_of_tendsto` is
+-what makes it an argument about convergence rather than an epsilon chase. -/
++/-- **Step 4 of the interchange** (under `RewardsInUnitInterval E`). -/
+ theorem returnOfActionForever_le_bestReturnForever (hb : RewardsInUnitInterval E)
+     (hγ : 0 ≤ γ) (hγ1 : γ < 1) (h : History A E) (a : A) :
+     returnOfActionForever ν γ h a ≤ bestReturnForever ν γ h :=
+@@ -301,7 +437,8 @@ theorem returnOfActionForever_le_bestReturnForever (hb : RewardsInUnitInterval E
+     (Eventually.of_forall fun n =>
+       returnOfAction_le_bestReturnForever hb hγ hγ1 n h a)
+ 
+-/-- Bounded-horizon action-returns are below unbounded ones, pointwise. -/
++/-- Bounded-horizon action-returns are below unbounded ones, pointwise (when
++rewards lie in `[0, 1]`). -/
+ theorem returnOfAction_le_forever (hb : RewardsInUnitInterval E) (hγ : 0 ≤ γ)
+     (hγ1 : γ < 1) (n : ℕ) (h : History A E) (a : A) :
+     returnOfAction ν γ n h a ≤ returnOfActionForever ν γ h a := by
+@@ -313,53 +450,54 @@ theorem returnOfAction_le_forever (hb : RewardsInUnitInterval E) (hγ : 0 ≤ γ
+       (bestReturn_le_forever hb hγ hγ1 n (h.extend a e)) hγ
+   linarith
+ 
+-/-- **THE BELLMAN FIXED-POINT EQUATION.**
+-
+-    bestReturnForever h  =  max over actions of  returnOfActionForever h
+-
+-`bestReturnForever` is a fixed point of the Bellman operator: its value at a
+-history is the best available action-return, where the action-returns are
+-themselves computed against `bestReturnForever`.
+-
+-This is the central theorem of the development. It is what makes it possible to
+-define an infinite-horizon optimal policy at all: without a fixed-point
+-equation, there is nothing to be greedy with respect to.
+-
+-See the file header for the two directions of the proof. -/
++/-- **THE BELLMAN FIXED-POINT EQUATION (arbitrary signed rewards)**:
++`bestReturnForever ν γ h = sup' a (returnOfActionForever ν γ h a)` for any
++`HasReward E` and `0 ≤ γ < 1`. -/
++theorem bestReturnForever_bellman_of_lt_one (hγ : 0 ≤ γ) (hγ1 : γ < 1)
++    (h : History A E) :
++    bestReturnForever ν γ h
++      = Finset.univ.sup' Finset.univ_nonempty
++          (returnOfActionForever ν γ h) := by
++  let S : ℝ := Finset.univ.sup' Finset.univ_nonempty (returnOfActionForever ν γ h)
++  refine le_antisymm ?_ (Finset.sup'_le _ _ fun a _ =>
++    returnOfActionForever_le_bestReturnForever_of_lt_one hγ hγ1 h a)
++  let D : ℕ → ℝ := fun n =>
++    ∑ a : A, |returnOfAction ν γ n h a - returnOfActionForever ν γ h a|
++  have hD_tendsto : Tendsto D atTop (𝓝 0) := by
++    have hsum0 : (∑ _a : A, (0 : ℝ)) = 0 := Finset.sum_const_zero
++    rw [← hsum0]
++    refine tendsto_finsetSum _ fun a _ => ?_
++    simpa only [sub_self, abs_zero] using
++      ((tendsto_returnOfActionForever_of_lt_one (ν := ν) hγ hγ1 h a).sub_const
++        (returnOfActionForever ν γ h a)).abs
++  have h_le : ∀ n : ℕ, bestReturnSeq ν γ h (n + 1) ≤ S + D n := by
++    intro n
++    change bestReturn ν γ (n + 1) h ≤ S + D n
++    rw [bestReturn_succ]
++    refine Finset.sup'_le _ _ fun a _ => ?_
++    have ha_S : returnOfActionForever ν γ h a ≤ S :=
++      Finset.le_sup' (returnOfActionForever ν γ h) (Finset.mem_univ a)
++    have ha_D : |returnOfAction ν γ n h a - returnOfActionForever ν γ h a| ≤ D n :=
++      Finset.single_le_sum
++        (fun b _ => abs_nonneg (returnOfAction ν γ n h b - returnOfActionForever ν γ h b))
++        (Finset.mem_univ a)
++    linarith [(abs_le.mp ha_D).2]
++  have ht_lhs : Tendsto (fun n => bestReturnSeq ν γ h (n + 1)) atTop
++      (𝓝 (bestReturnForever ν γ h)) :=
++    (tendsto_bestReturnForever_of_lt_one hγ hγ1 h).comp (tendsto_add_atTop_nat 1)
++  have ht_rhs : Tendsto (fun n => S + D n) atTop (𝓝 S) := by
++    simpa only [add_zero] using tendsto_const_nhds.add hD_tendsto
++  exact le_of_tendsto_of_tendsto ht_lhs ht_rhs (Eventually.of_forall h_le)
++
++/-- **THE BELLMAN FIXED-POINT EQUATION** (with `RewardsInUnitInterval E`
++signature preserved for backwards compatibility). -/
+ theorem bestReturnForever_bellman (hb : RewardsInUnitInterval E) (hγ : 0 ≤ γ)
+     (hγ1 : γ < 1) (h : History A E) :
+     bestReturnForever ν γ h
+       = Finset.univ.sup' Finset.univ_nonempty
+           (returnOfActionForever ν γ h) := by
+-  refine le_antisymm ?_ ?_
+-  · -- Easy direction: pure monotonicity, no limits.
+-    refine ciSup_le fun n => ?_
+-    cases n with
+-    | zero =>
+-        change bestReturn ν γ 0 h ≤ _
+-        rw [bestReturn_zero]
+-        have h1 : (0 : ℝ)
+-            ≤ returnOfActionForever ν γ h (Classical.arbitrary A) :=
+-          returnOfActionForever_nonneg hb hγ hγ1 h (Classical.arbitrary A)
+-        have h2 : returnOfActionForever ν γ h (Classical.arbitrary A)
+-            ≤ Finset.univ.sup' Finset.univ_nonempty
+-                (returnOfActionForever ν γ h) :=
+-          Finset.le_sup' (returnOfActionForever ν γ h) (Finset.mem_univ _)
+-        linarith
+-    | succ m =>
+-        change bestReturn ν γ (m + 1) h ≤ _
+-        rw [bestReturn_succ]
+-        refine Finset.sup'_le _ _ fun a _ => ?_
+-        have h1 : returnOfAction ν γ m h a ≤ returnOfActionForever ν γ h a :=
+-          returnOfAction_le_forever hb hγ hγ1 m h a
+-        have h2 : returnOfActionForever ν γ h a
+-            ≤ Finset.univ.sup' Finset.univ_nonempty
+-                (returnOfActionForever ν γ h) :=
+-          Finset.le_sup' (returnOfActionForever ν γ h) (Finset.mem_univ a)
+-        linarith
+-  · -- Hard direction: the limit interchange.
+-    refine Finset.sup'_le _ _ fun a _ => ?_
+-    exact returnOfActionForever_le_bestReturnForever hb hγ hγ1 h a
++  let _ := hb
++  exact bestReturnForever_bellman_of_lt_one hγ hγ1 h
+ 
+ end BellmanEquation
+ 
+@@ -380,14 +518,13 @@ theorem bestActionForever_max (h : History A E) (a : A) :
+ 
+ /-- **The unbounded-horizon optimal policy.**
+ 
+-**It is stationary**: `returnOfActionForever` carries no horizon argument, so
+-the same history always yields the same action.
++**It is horizon-independent**: `returnOfActionForever` carries no horizon
++argument, so the same history always yields the same action. (Note that it is
++still history-dependent rather than Markov stationary `S → A`.)
+ 
+-This recovers the standard fact that discounted infinite-horizon problems admit
+-stationary optimal policies -- and it means the results of
+-`Returns/InfiniteHorizon.lean`, which are restricted to stationary policies,
+-apply to exactly this agent. The restriction that looked like a compromise turns
+-out to be exactly the right scope. -/
++This means the infinite-horizon return theory of `Returns/InfiniteHorizon.lean`,
++which applies to horizon-independent policies `Policy.ofStationary f`, applies
++directly to `bestPolicyForever`. -/
+ noncomputable def bestPolicyForever : Policy A E :=
+   Policy.ofStationary (bestActionForever ν γ)
+ 
+@@ -400,17 +537,166 @@ section ForeverAttainment
+ 
+ variable {ν : Environment A E} {γ : ℝ}
+ 
+-/-- **Attainment (unbounded horizon)**: the greedy action achieves the best
+-unbounded-horizon return. -/
+-theorem returnOfActionForever_bestActionForever (hb : RewardsInUnitInterval E)
+-    (hγ : 0 ≤ γ) (hγ1 : γ < 1) (h : History A E) :
++/-- A deterministic horizon-independent policy `f : History A E → A` is
++**optimal** for environment `ν` and discount `γ` if at every history `h`, its
++chosen action `f h` attains the optimal unbounded-horizon Bellman action-return:
++`returnOfActionForever ν γ h (f h) = bestReturnForever ν γ h`.
++
++Unlike `bestActionForever ν γ`, this predicate imposes no particular
++tie-breaking rule when multiple actions attain the maximum. -/
++def IsOptimalActionPolicy (ν : Environment A E) (γ : ℝ)
++    (f : History A E → A) : Prop :=
++  ∀ h : History A E, returnOfActionForever ν γ h (f h) = bestReturnForever ν γ h
++
++/-- **One-step attainment (arbitrary signed rewards)**: the greedy action
++achieves the best unbounded-horizon return whenever `0 ≤ γ < 1`. -/
++theorem returnOfActionForever_bestActionForever_of_lt_one (hγ : 0 ≤ γ)
++    (hγ1 : γ < 1) (h : History A E) :
+     returnOfActionForever ν γ h (bestActionForever ν γ h)
+       = bestReturnForever ν γ h := by
+   refine le_antisymm
+-    (returnOfActionForever_le_bestReturnForever hb hγ hγ1 h _) ?_
+-  rw [bestReturnForever_bellman hb hγ hγ1 h]
++    (returnOfActionForever_le_bestReturnForever_of_lt_one hγ hγ1 h _) ?_
++  rw [bestReturnForever_bellman_of_lt_one hγ hγ1 h]
+   exact Finset.sup'_le _ _ fun a _ => bestActionForever_max ν γ h a
+ 
++/-- `bestActionForever ν γ` satisfies `IsOptimalActionPolicy` whenever
++`0 ≤ γ < 1` (arbitrary signed rewards). -/
++theorem bestActionForever_isOptimalActionPolicy (hγ : 0 ≤ γ) (hγ1 : γ < 1) :
++    IsOptimalActionPolicy ν γ (bestActionForever ν γ) :=
++  fun h => returnOfActionForever_bestActionForever_of_lt_one hγ hγ1 h
++
++/-- **One-step attainment (unbounded horizon)**, with `RewardsInUnitInterval E`
++signature preserved for backwards compatibility. -/
++theorem returnOfActionForever_bestActionForever (hb : RewardsInUnitInterval E)
++    (hγ : 0 ≤ γ) (hγ1 : γ < 1) (h : History A E) :
++    returnOfActionForever ν γ h (bestActionForever ν γ h)
++      = bestReturnForever ν γ h := by
++  let _ := hb
++  exact returnOfActionForever_bestActionForever_of_lt_one hγ hγ1 h
++
++/-- **Infinite-horizon rollout attainment** for any policy satisfying
++`IsOptimalActionPolicy ν γ f`, valid for **arbitrary signed rewards** whenever
++`0 ≤ γ < 1`. -/
++theorem expectedReturnForever_eq_bestReturnForever_of_isOptimalActionPolicy
++    (hγ : 0 ≤ γ) (hγ1 : γ < 1) {f : History A E → A}
++    (hf : IsOptimalActionPolicy ν γ f) (h : History A E) :
++    expectedReturnForever ν γ f h = bestReturnForever ν γ h := by
++  let M : ℝ := (∑ e' : E, |reward e'|) / (1 - γ)
++  have hM_nonneg : 0 ≤ M :=
++    div_nonneg (Finset.sum_nonneg fun _ _ => abs_nonneg _) (sub_pos.mpr hγ1).le
++  have hgap : ∀ (k : ℕ) (h' : History A E),
++      bestReturnForever ν γ h' - expectedReturnForever ν γ f h' ≤
++        γ ^ k * (2 * M) := by
++    intro k
++    induction k with
++    | zero =>
++      intro h'
++      rw [pow_zero, one_mul]
++      have h1 := (abs_le.mp (abs_bestReturnForever_le (ν := ν) hγ hγ1 h')).2
++      have h2 := (abs_le.mp (abs_expectedReturnForever_le (ν := ν) hγ hγ1 f h')).1
++      linarith
++    | succ k ih =>
++      intro h'
++      rw [← hf h', returnOfActionForever,
++        expectedReturnForever_bellman_of_lt_one hγ hγ1 f h', ← Finset.sum_sub_distrib]
++      have hterm : ∀ e ∈ (Finset.univ : Finset E),
++          ν.probabilityReal h' (f h') e *
++              (reward e + γ * bestReturnForever ν γ (h'.extend (f h') e)) -
++            ν.probabilityReal h' (f h') e *
++              (reward e + γ * expectedReturnForever ν γ f (h'.extend (f h') e)) ≤
++            ν.probabilityReal h' (f h') e * (γ ^ (k + 1) * (2 * M)) := by
++        intro e _
++        have hsub :
++            ν.probabilityReal h' (f h') e *
++                (reward e + γ * bestReturnForever ν γ (h'.extend (f h') e)) -
++              ν.probabilityReal h' (f h') e *
++                (reward e + γ * expectedReturnForever ν γ f (h'.extend (f h') e)) =
++              ν.probabilityReal h' (f h') e *
++                (γ * (bestReturnForever ν γ (h'.extend (f h') e) -
++                  expectedReturnForever ν γ f (h'.extend (f h') e))) := by
++          ring
++        rw [hsub]
++        refine mul_le_mul_of_nonneg_left ?_ (ν.probabilityReal_nonneg h' (f h') e)
++        calc γ * (bestReturnForever ν γ (h'.extend (f h') e) -
++                expectedReturnForever ν γ f (h'.extend (f h') e))
++            ≤ γ * (γ ^ k * (2 * M)) :=
++              mul_le_mul_of_nonneg_left (ih (h'.extend (f h') e)) hγ
++          _ = γ ^ (k + 1) * (2 * M) := by rw [pow_succ']; ring
++      calc (∑ e : E, (ν.probabilityReal h' (f h') e *
++                (reward e + γ * bestReturnForever ν γ (h'.extend (f h') e)) -
++              ν.probabilityReal h' (f h') e *
++                (reward e + γ * expectedReturnForever ν γ f (h'.extend (f h') e))))
++          ≤ ∑ e : E, ν.probabilityReal h' (f h') e * (γ ^ (k + 1) * (2 * M)) :=
++            Finset.sum_le_sum hterm
++        _ = (∑ e : E, ν.probabilityReal h' (f h') e) * (γ ^ (k + 1) * (2 * M)) := by
++            rw [← Finset.sum_mul]
++        _ ≤ 1 * (γ ^ (k + 1) * (2 * M)) :=
++            mul_le_mul_of_nonneg_right (ν.sum_probabilityReal_le_one h' (f h'))
++              (mul_nonneg (pow_nonneg hγ (k + 1)) (mul_nonneg (by norm_num) hM_nonneg))
++        _ = γ ^ (k + 1) * (2 * M) := one_mul _
++  refine le_antisymm (expectedReturnForever_le_bestReturnForever_of_lt_one hγ hγ1 f h) ?_
++  have htend : Tendsto (fun k : ℕ => γ ^ k * (2 * M)) atTop (𝓝 0) := by
++    simpa only [zero_mul] using
++      (tendsto_pow_atTop_nhds_zero_of_lt_one hγ hγ1).mul_const (2 * M)
++  have hle0 : bestReturnForever ν γ h - expectedReturnForever ν γ f h ≤ 0 :=
++    ge_of_tendsto htend (Eventually.of_forall fun k => hgap k h)
++  linarith
++
++/-- **Full infinite-horizon rollout attainment**: `bestActionForever ν γ`
++achieves `bestReturnForever ν γ h` when executed over an infinite horizon, for
++arbitrary signed rewards whenever `0 ≤ γ < 1`. -/
++theorem expectedReturnForever_bestActionForever (hγ : 0 ≤ γ) (hγ1 : γ < 1)
++    (h : History A E) :
++    expectedReturnForever ν γ (bestActionForever ν γ) h =
++      bestReturnForever ν γ h :=
++  expectedReturnForever_eq_bestReturnForever_of_isOptimalActionPolicy hγ hγ1
++    (bestActionForever_isOptimalActionPolicy hγ hγ1) h
++
++/-- **Full optimality characterization (`Iff`)**: for any `0 ≤ γ < 1` and
++arbitrary signed rewards, a policy satisfies `IsOptimalActionPolicy ν γ f` if
++and only if it attains `bestReturnForever ν γ h` at every history `h`. -/
++theorem isOptimalActionPolicy_iff_expectedReturnForever_eq
++    (hγ : 0 ≤ γ) (hγ1 : γ < 1) (f : History A E → A) :
++    IsOptimalActionPolicy ν γ f ↔
++      ∀ h : History A E, expectedReturnForever ν γ f h = bestReturnForever ν γ h := by
++  refine ⟨fun hf h => expectedReturnForever_eq_bestReturnForever_of_isOptimalActionPolicy
++      hγ hγ1 hf h, fun hf h => ?_⟩
++  have ht1 : Tendsto (fun n => expectedReturnSeq ν γ f h (n + 1)) atTop
++      (𝓝 (expectedReturnForever ν γ f h)) :=
++    (tendsto_expectedReturnForever_of_lt_one hγ hγ1 f h).comp (tendsto_add_atTop_nat 1)
++  have ht2 : Tendsto (fun n => expectedReturnSeq ν γ f h (n + 1)) atTop
++      (𝓝 (returnOfActionForever ν γ h (f h))) := by
++    have hfun : (fun n => expectedReturnSeq ν γ f h (n + 1)) =
++        fun n => ∑ e : E, ν.probabilityReal h (f h) e *
++          (reward e + γ * expectedReturnSeq ν γ f (h.extend (f h) e) n) := by
++      funext n
++      rfl
++    rw [hfun]
++    unfold returnOfActionForever
++    refine tendsto_finsetSum _ fun e _ => ?_
++    refine Tendsto.const_mul _ ?_
++    refine Tendsto.const_add _ ?_
++    rw [← hf (h.extend (f h) e)]
++    exact (tendsto_expectedReturnForever_of_lt_one hγ hγ1 f (h.extend (f h) e)).const_mul γ
++  rw [← hf h]
++  exact tendsto_nhds_unique ht2 ht1
++
+ end ForeverAttainment
+ 
++section ChronologicalExtensionality
++
++/-- Unbounded-horizon optimal return at any reachable history
++(`ν₁.chronMass h ≠ 0`) depends only on chronological prefix mass (`chronMass`),
++for arbitrary signed rewards. -/
++theorem bestReturnForever_eq_of_chronMass_eq
++    {ν₁ ν₂ : Environment A E} (heq : ν₁.chronMass = ν₂.chronMass)
++    (γ : ℝ) {h : History A E} (hh : ν₁.chronMass h ≠ 0) :
++    bestReturnForever ν₁ γ h = bestReturnForever ν₂ γ h := by
++  unfold bestReturnForever bestReturnSeq
++  congr 1
++  funext n
++  exact bestReturn_eq_of_chronMass_eq heq γ n hh
++
++end ChronologicalExtensionality
++
+ end UAI
+diff --git a/UAI/Returns/InfiniteHorizon.lean b/UAI/Returns/InfiniteHorizon.lean
+index 9d71365..51aa110 100644
+--- a/UAI/Returns/InfiniteHorizon.lean
++++ b/UAI/Returns/InfiniteHorizon.lean
+@@ -6,49 +6,45 @@ What the agent expects when the interaction never ends.
+ ## The idea
+ 
+ Take the bounded-horizon returns from the previous file and let the horizon grow
+-without limit. If those numbers settle down to something, that limit is the
+-infinite-horizon return.
++without limit. Because the percept alphabet `E` is finite (`[Fintype E]`),
++per-step rewards are automatically bounded in magnitude by
++`B := ∑ e : E, |reward e|`. When `0 ≤ γ < 1`, consecutive finite-horizon
++returns differ by at most `B * γ^n`, so the sequence is Cauchy and converges
++for **arbitrary signed rewards** (including negative reward ranges like
++`[-1, 0]`).
+ 
+-They do settle down, and the reason is a standard fact about real numbers: a
+-sequence that is **increasing** and **bounded above** always converges. We
+-establish both halves here:
++When rewards additionally satisfy `RewardsInUnitInterval E` (`[0, 1]`), the
++sequence is monotone non-decreasing as well, so the limit coincides with the
++supremum `⨆ n : ℕ, expectedReturnSeq ν γ f h n` (`expectedReturnForever_eq_ciSup`).
+ 
+-* increasing -- `expectedReturn_mono_horizon_of_stationary` from the previous
+-  file;
+-* bounded above -- `expectedReturn_le_maxPossible` below, which upgrades the
+-  horizon-dependent geometric bound to one that does not depend on the horizon
+-  at all.
+-
+-## Why only stationary policies
++## Why only horizon-independent policies
+ 
+ This is forced by the countdown convention, not chosen for convenience.
+ 
+ `Policy` takes the number of cycles *remaining*. So extending the horizon
+-changes what a non-stationary policy does at **every** step: the sequence
++changes what a horizon-dependent policy does at **every** step: the sequence
+ `n ↦ expectedReturn ν γ π n h` compares genuinely different behaviours rather
+ than successively longer runs of one behaviour. There is nothing for it to
+ converge to.
+ 
+-For `Policy.ofStationary f` the horizon argument is ignored, extending the
+-horizon really does just append more future, and everything works.
+-
+-This restriction looks like a limitation. It is not: the infinite-horizon
+-*optimal* policy turns out to be stationary (see `Agent/InfiniteHorizon.lean`),
+-so these results apply to exactly the agent we care about.
++For `Policy.ofStationary f` (equivalently `Policy.ofHorizonIndependent f`) the
++horizon argument is ignored, extending the horizon really does just append more
++future, and everything works. (Note that `f : History A E → A` is still
++history-dependent rather than Markov stationary `S → A`.)
+ 
+ ## Why `γ < 1` appears here and not before
+ 
+-Bounded horizons are bounded by `1 + γ + ... + γⁿ⁻¹` for any `γ ≥ 0`; that sum
++Bounded horizons are bounded by a finite geometric sum for any `γ ≥ 0`; that sum
+ is finite because it has finitely many terms. An unbounded horizon needs the
+ *infinite* series to converge, which is exactly the condition `γ < 1`.
+ 
+-## Supremum as the definition, convergence as a theorem
++## Limit as the definition (supporting negative rewards)
+ 
+-`expectedReturnForever` is defined as a supremum (`⨆`), not a limit. A supremum
+-is well-defined from boundedness alone, whereas a limit requires convergence to
+-be proved first. The two coincide -- `tendsto_expectedReturnForever` proves it --
+-but defining by supremum means later results never carry a convergence
+-hypothesis they do not need.
++`expectedReturnForever` is defined as the horizon limit `limUnder atTop` rather
++than the supremum `⨆ n : ℕ`. Defining via `⨆ n : ℕ` (including `n = 0`, where
++return is `0`) silently clamps negative trajectories to `0` whenever rewards can
++be negative; defining via `limUnder atTop` handles arbitrary bounded signed
++rewards cleanly while agreeing with `⨆` on `[0, 1]` rewards.
+ -/
+ 
+ import Mathlib.Analysis.SpecificLimits.Basic
+@@ -62,7 +58,8 @@ open Filter Topology
+ 
+ variable {A E : Type*} [Fintype E] [HasReward E]
+ 
+-/-- The largest return that is possible at all, for a given discount factor.
++/-- The largest return that is possible at all, for a given discount factor,
++under `[0, 1]` rewards.
+ 
+ Equal to `1 / (1 - γ)`. This is what you would get from a perfect reward of 1 at
+ every step, forever, discounted geometrically. Named so that bounds elsewhere
+@@ -75,14 +72,7 @@ section Bounds
+ variable {ν : Environment A E} {γ : ℝ} {π : Policy A E}
+ 
+ /-- **Expected return is bounded by `maxPossibleReturn`, uniformly in the
+-horizon.**
+-
+-The previous file's bound grows with the horizon; this one does not. That is
+-exactly what is needed for the supremum over *all* horizons to be finite, which
+-is what makes the next section possible.
+-
+-Proof idea: the finite geometric sum is a partial sum of the infinite geometric
+-series, which converges to `1 / (1 - γ)` when `γ < 1`. -/
++horizon**, when rewards lie in `[0, 1]`. -/
+ theorem expectedReturn_le_maxPossible (hb : RewardsInUnitInterval E)
+     (hγ : 0 ≤ γ) (hγ1 : γ < 1) (n : ℕ) (h : History A E) :
+     expectedReturn ν γ π n h ≤ maxPossibleReturn γ := by
+@@ -101,23 +91,98 @@ section Stationary
+ 
+ variable {ν : Environment A E} {γ : ℝ}
+ 
+-/-- The bounded-horizon returns of a stationary policy, viewed as a sequence
+-indexed by the horizon.
+-
+-Introduced as a named object so that the two hypotheses of the convergence
+-theorem -- monotone, bounded above -- can be stated about it directly. -/
++/-- The bounded-horizon returns of a horizon-independent policy `f`, viewed as a
++sequence indexed by the horizon. -/
+ noncomputable def expectedReturnSeq (ν : Environment A E) (γ : ℝ)
+     (f : History A E → A) (h : History A E) : ℕ → ℝ :=
+   fun n => expectedReturn ν γ (Policy.ofStationary f) n h
+ 
+-/-- First half of convergence: the sequence is increasing. -/
++/-- Uniform absolute difference bound between consecutive horizons of
++`expectedReturnSeq`, valid for **arbitrary signed rewards** (`[Fintype E]`). -/
++theorem abs_expectedReturnSeq_succ_sub_le (hγ : 0 ≤ γ)
++    (f : History A E → A) :
++    ∀ (n : ℕ) (h : History A E),
++      |expectedReturnSeq ν γ f h (n + 1) - expectedReturnSeq ν γ f h n|
++        ≤ (∑ e' : E, |reward e'|) * γ ^ n := by
++  let B : ℝ := ∑ e' : E, |reward e'|
++  have hB_nonneg : 0 ≤ B := Finset.sum_nonneg fun _ _ => abs_nonneg _
++  intro n
++  induction n with
++  | zero =>
++    intro h
++    rw [pow_zero, mul_one]
++    have hdiff : expectedReturnSeq ν γ f h 1 - expectedReturnSeq ν γ f h 0 =
++        ∑ e : E, ν.probabilityReal h (f h) e * reward e := by
++      simp [expectedReturnSeq, expectedReturn_succ]
++    rw [hdiff]
++    calc |∑ e : E, ν.probabilityReal h (f h) e * reward e|
++        ≤ ∑ e : E, |ν.probabilityReal h (f h) e * reward e| :=
++          Finset.abs_sum_le_sum_abs _ _
++      _ = ∑ e : E, ν.probabilityReal h (f h) e * |reward e| := by
++          refine Finset.sum_congr rfl fun e _ => ?_
++          rw [abs_mul, abs_of_nonneg (ν.probabilityReal_nonneg h (f h) e)]
++      _ ≤ ∑ e : E, ν.probabilityReal h (f h) e * B := by
++          refine Finset.sum_le_sum fun e _ => ?_
++          refine mul_le_mul_of_nonneg_left ?_ (ν.probabilityReal_nonneg h (f h) e)
++          exact Finset.single_le_sum (fun e' _ => abs_nonneg (reward e')) (Finset.mem_univ e)
++      _ = (∑ e : E, ν.probabilityReal h (f h) e) * B := by rw [← Finset.sum_mul]
++      _ ≤ 1 * B := mul_le_mul_of_nonneg_right (ν.sum_probabilityReal_le_one h (f h)) hB_nonneg
++      _ = B := one_mul B
++  | succ n ih =>
++    intro h
++    have hdiff : expectedReturnSeq ν γ f h (n + 2) - expectedReturnSeq ν γ f h (n + 1) =
++        ∑ e : E, ν.probabilityReal h (f h) e * γ *
++          (expectedReturnSeq ν γ f (h.extend (f h) e) (n + 1) -
++            expectedReturnSeq ν γ f (h.extend (f h) e) n) := by
++      change expectedReturn ν γ (Policy.ofStationary f) (n + 2) h -
++          expectedReturn ν γ (Policy.ofStationary f) (n + 1) h = _
++      rw [expectedReturn_succ, expectedReturn_succ, ← Finset.sum_sub_distrib]
++      simp only [Policy.ofStationary_apply]
++      refine Finset.sum_congr rfl fun e _ => ?_
++      change ν.probabilityReal h (f h) e *
++            (reward e + γ * expectedReturnSeq ν γ f (h.extend (f h) e) (n + 1)) -
++          ν.probabilityReal h (f h) e *
++            (reward e + γ * expectedReturnSeq ν γ f (h.extend (f h) e) n) = _
++      ring
++    rw [hdiff]
++    have hstep_nonneg : 0 ≤ B * γ ^ (n + 1) :=
++      mul_nonneg hB_nonneg (pow_nonneg hγ (n + 1))
++    calc |∑ e : E, ν.probabilityReal h (f h) e * γ *
++            (expectedReturnSeq ν γ f (h.extend (f h) e) (n + 1) -
++              expectedReturnSeq ν γ f (h.extend (f h) e) n)|
++        ≤ ∑ e : E, |ν.probabilityReal h (f h) e * γ *
++            (expectedReturnSeq ν γ f (h.extend (f h) e) (n + 1) -
++              expectedReturnSeq ν γ f (h.extend (f h) e) n)| :=
++          Finset.abs_sum_le_sum_abs _ _
++      _ = ∑ e : E, ν.probabilityReal h (f h) e *
++            (γ * |expectedReturnSeq ν γ f (h.extend (f h) e) (n + 1) -
++              expectedReturnSeq ν γ f (h.extend (f h) e) n|) := by
++          refine Finset.sum_congr rfl fun e _ => ?_
++          rw [abs_mul, abs_mul, abs_of_nonneg (ν.probabilityReal_nonneg h (f h) e),
++            abs_of_nonneg hγ, mul_assoc]
++      _ ≤ ∑ e : E, ν.probabilityReal h (f h) e * (B * γ ^ (n + 1)) := by
++          refine Finset.sum_le_sum fun e _ => ?_
++          refine mul_le_mul_of_nonneg_left ?_ (ν.probabilityReal_nonneg h (f h) e)
++          calc γ * |expectedReturnSeq ν γ f (h.extend (f h) e) (n + 1) -
++                  expectedReturnSeq ν γ f (h.extend (f h) e) n|
++              ≤ γ * (B * γ ^ n) := mul_le_mul_of_nonneg_left (ih _) hγ
++            _ = B * γ ^ (n + 1) := by rw [pow_succ']; ring
++      _ = (∑ e : E, ν.probabilityReal h (f h) e) * (B * γ ^ (n + 1)) := by
++          rw [← Finset.sum_mul]
++      _ ≤ 1 * (B * γ ^ (n + 1)) :=
++          mul_le_mul_of_nonneg_right (ν.sum_probabilityReal_le_one h (f h)) hstep_nonneg
++      _ = B * γ ^ (n + 1) := one_mul _
++
++/-- First half of monotone convergence (when rewards lie in `[0, 1]`): the
++sequence is increasing. -/
+ theorem expectedReturnSeq_monotone (hb : RewardsInUnitInterval E) (hγ : 0 ≤ γ)
+     (f : History A E → A) (h : History A E) :
+     Monotone (expectedReturnSeq ν γ f h) :=
+   monotone_nat_of_le_succ fun n =>
+     expectedReturn_mono_horizon_of_stationary hb hγ f n h
+ 
+-/-- Second half of convergence: the sequence is bounded above.
++/-- Second half of monotone convergence (when rewards lie in `[0, 1]`): the
++sequence is bounded above.
+ 
+ The bound is `maxPossibleReturn γ`, and crucially it does not depend on `n`. -/
+ theorem expectedReturnSeq_bddAbove (hb : RewardsInUnitInterval E) (hγ : 0 ≤ γ)
+@@ -127,25 +192,103 @@ theorem expectedReturnSeq_bddAbove (hb : RewardsInUnitInterval E) (hγ : 0 ≤ 
+   rintro x ⟨n, rfl⟩
+   exact expectedReturn_le_maxPossible hb hγ hγ1 n h
+ 
+-/-- **Expected return over an unbounded future**, for a stationary policy. -/
++/-- **Expected return over an unbounded future**, for a horizon-independent
++policy `f`, defined via the horizon limit `limUnder atTop` (supporting arbitrary
++signed bounded rewards, including negative rewards). -/
+ noncomputable def expectedReturnForever (ν : Environment A E) (γ : ℝ)
+     (f : History A E → A) (h : History A E) : ℝ :=
+-  ⨆ n : ℕ, expectedReturnSeq ν γ f h n
++  limUnder atTop (expectedReturnSeq ν γ f h)
+ 
+-/-- Every bounded horizon underestimates the unbounded one. -/
++/-- **General signed-reward convergence**: for *any* `HasReward E` (including
++negative rewards) and `0 ≤ γ < 1`, finite-horizon returns of a
++horizon-independent policy `f` converge to `expectedReturnForever ν γ f h`. -/
++theorem tendsto_expectedReturnForever_of_lt_one {γ : ℝ} (hγ : 0 ≤ γ)
++    (hγ1 : γ < 1) (f : History A E → A) (h : History A E) :
++    Tendsto (expectedReturnSeq ν γ f h) atTop
++      (𝓝 (expectedReturnForever ν γ f h)) := by
++  have hdist : ∀ n : ℕ,
++      dist (expectedReturnSeq ν γ f h n) (expectedReturnSeq ν γ f h (n + 1)) ≤
++        (∑ e' : E, |reward e'|) * γ ^ n := by
++    intro n
++    rw [Real.dist_eq, abs_sub_comm]
++    exact abs_expectedReturnSeq_succ_sub_le hγ f n h
++  have hcauchy : CauchySeq (expectedReturnSeq ν γ f h) :=
++    cauchySeq_of_le_geometric γ (∑ e' : E, |reward e'|) hγ1 hdist
++  obtain ⟨L, hL⟩ := cauchySeq_tendsto_of_complete hcauchy
++  unfold expectedReturnForever
++  rwa [hL.limUnder_eq]
++
++/-- Uniform magnitude bound on `expectedReturnForever` for arbitrary signed
++rewards and `0 ≤ γ < 1`. -/
++theorem abs_expectedReturnForever_le {γ : ℝ} (hγ : 0 ≤ γ) (hγ1 : γ < 1)
++    (f : History A E → A) (h : History A E) :
++    |expectedReturnForever ν γ f h| ≤ (∑ e' : E, |reward e'|) / (1 - γ) := by
++  have hdist : ∀ n : ℕ,
++      dist (expectedReturnSeq ν γ f h n) (expectedReturnSeq ν γ f h (n + 1)) ≤
++        (∑ e' : E, |reward e'|) * γ ^ n := by
++    intro n
++    rw [Real.dist_eq, abs_sub_comm]
++    exact abs_expectedReturnSeq_succ_sub_le hγ f n h
++  have h0 : expectedReturnSeq ν γ f h 0 = 0 := by simp [expectedReturnSeq]
++  have hle := dist_le_of_le_geometric_of_tendsto₀ γ (∑ e' : E, |reward e'|) hγ1 hdist
++    (tendsto_expectedReturnForever_of_lt_one hγ hγ1 f h)
++  simpa [h0, Real.dist_eq] using hle
++
++/-- **Bellman evaluation equation for `expectedReturnForever`**, valid for
++arbitrary signed rewards and `0 ≤ γ < 1`. -/
++theorem expectedReturnForever_bellman_of_lt_one {γ : ℝ} (hγ : 0 ≤ γ)
++    (hγ1 : γ < 1) (f : History A E → A) (h : History A E) :
++    expectedReturnForever ν γ f h =
++      ∑ e : E, ν.probabilityReal h (f h) e *
++        (reward e + γ * expectedReturnForever ν γ f (h.extend (f h) e)) := by
++  have ht1 : Tendsto (fun n => expectedReturnSeq ν γ f h (n + 1)) atTop
++      (𝓝 (expectedReturnForever ν γ f h)) :=
++    (tendsto_expectedReturnForever_of_lt_one hγ hγ1 f h).comp
++      (tendsto_add_atTop_nat 1)
++  have ht2 : Tendsto (fun n => expectedReturnSeq ν γ f h (n + 1)) atTop
++      (𝓝 (∑ e : E, ν.probabilityReal h (f h) e *
++        (reward e + γ * expectedReturnForever ν γ f (h.extend (f h) e)))) := by
++    have hfun : (fun n => expectedReturnSeq ν γ f h (n + 1)) =
++        fun n => ∑ e : E, ν.probabilityReal h (f h) e *
++          (reward e + γ * expectedReturnSeq ν γ f (h.extend (f h) e) n) := by
++      funext n
++      rfl
++    rw [hfun]
++    refine tendsto_finsetSum _ fun e _ => ?_
++    refine Tendsto.const_mul _ ?_
++    refine Tendsto.const_add _ ?_
++    exact (tendsto_expectedReturnForever_of_lt_one hγ hγ1 f (h.extend (f h) e)).const_mul γ
++  exact tendsto_nhds_unique ht1 ht2
++
++/-- For `[0, 1]` rewards and `0 ≤ γ < 1`, `expectedReturnForever` coincides with
++the supremum `⨆ n : ℕ, expectedReturnSeq ν γ f h n`. -/
++theorem expectedReturnForever_eq_ciSup (hb : RewardsInUnitInterval E)
++    (hγ : 0 ≤ γ) (hγ1 : γ < 1) (f : History A E → A) (h : History A E) :
++    expectedReturnForever ν γ f h = ⨆ n : ℕ, expectedReturnSeq ν γ f h n :=
++  tendsto_nhds_unique
++    (tendsto_expectedReturnForever_of_lt_one hγ hγ1 f h)
++    (tendsto_atTop_ciSup (expectedReturnSeq_monotone hb hγ f h)
++      (expectedReturnSeq_bddAbove hb hγ hγ1 f h))
++
++/-- Every bounded horizon underestimates the unbounded one (when rewards lie in
++`[0, 1]`). -/
+ theorem expectedReturn_le_forever (hb : RewardsInUnitInterval E) (hγ : 0 ≤ γ)
+     (hγ1 : γ < 1) (f : History A E → A) (n : ℕ) (h : History A E) :
+     expectedReturn ν γ (Policy.ofStationary f) n h
+-      ≤ expectedReturnForever ν γ f h :=
+-  le_ciSup (expectedReturnSeq_bddAbove hb hγ hγ1 f h) n
++      ≤ expectedReturnForever ν γ f h := by
++  rw [expectedReturnForever_eq_ciSup hb hγ hγ1 f h]
++  exact le_ciSup (expectedReturnSeq_bddAbove hb hγ hγ1 f h) n
+ 
+-/-- The unbounded-horizon return obeys the same ceiling. -/
++/-- The unbounded-horizon return obeys the same ceiling (when rewards lie in
++`[0, 1]`). -/
+ theorem expectedReturnForever_le_maxPossible (hb : RewardsInUnitInterval E)
+     (hγ : 0 ≤ γ) (hγ1 : γ < 1) (f : History A E → A) (h : History A E) :
+-    expectedReturnForever ν γ f h ≤ maxPossibleReturn γ :=
+-  ciSup_le fun n => expectedReturn_le_maxPossible hb hγ hγ1 n h
++    expectedReturnForever ν γ f h ≤ maxPossibleReturn γ := by
++  rw [expectedReturnForever_eq_ciSup hb hγ hγ1 f h]
++  exact ciSup_le fun n => expectedReturn_le_maxPossible hb hγ hγ1 n h
+ 
+-/-- The unbounded-horizon return is never negative. -/
++/-- The unbounded-horizon return is never negative (when rewards lie in
++`[0, 1]`). -/
+ theorem expectedReturnForever_nonneg (hb : RewardsInUnitInterval E)
+     (hγ : 0 ≤ γ) (hγ1 : γ < 1) (f : History A E → A) (h : History A E) :
+     0 ≤ expectedReturnForever ν γ f h := by
+@@ -154,17 +297,33 @@ theorem expectedReturnForever_nonneg (hb : RewardsInUnitInterval E)
+ 
+ /-- **The bounded-horizon returns genuinely converge to the unbounded one.**
+ 
+-This is what justifies calling `expectedReturnForever` a *return* rather than
+-merely an upper bound: the sequence is increasing and bounded, so its supremum
+-is also its limit. Without this theorem the definition would be suggestive
+-naming and nothing more. -/
++Retained for backwards compatibility under `RewardsInUnitInterval E`; see
++`tendsto_expectedReturnForever_of_lt_one` for the general signed-reward
++version. -/
+ theorem tendsto_expectedReturnForever (hb : RewardsInUnitInterval E)
+     (hγ : 0 ≤ γ) (hγ1 : γ < 1) (f : History A E → A) (h : History A E) :
+     Tendsto (expectedReturnSeq ν γ f h) atTop
+-      (𝓝 (expectedReturnForever ν γ f h)) :=
+-  tendsto_atTop_ciSup (expectedReturnSeq_monotone hb hγ f h)
++      (𝓝 (expectedReturnForever ν γ f h)) := by
++  rw [expectedReturnForever_eq_ciSup hb hγ hγ1 f h]
++  exact tendsto_atTop_ciSup (expectedReturnSeq_monotone hb hγ f h)
+     (expectedReturnSeq_bddAbove hb hγ hγ1 f h)
+ 
+ end Stationary
+ 
++section ChronologicalExtensionality
++
++/-- Unbounded-horizon expected return at any reachable history
++(`ν₁.chronMass h ≠ 0`) depends only on chronological prefix mass (`chronMass`),
++for arbitrary signed rewards. -/
++theorem expectedReturnForever_eq_of_chronMass_eq
++    {ν₁ ν₂ : Environment A E} (heq : ν₁.chronMass = ν₂.chronMass)
++    (γ : ℝ) (f : History A E → A) {h : History A E} (hh : ν₁.chronMass h ≠ 0) :
++    expectedReturnForever ν₁ γ f h = expectedReturnForever ν₂ γ f h := by
++  unfold expectedReturnForever expectedReturnSeq
++  congr 1
++  funext n
++  exact expectedReturn_eq_of_chronMass_eq heq γ (Policy.ofStationary f) n hh
++
++end ChronologicalExtensionality
++
+ end UAI
+diff --git a/UAI/Setup/Policies.lean b/UAI/Setup/Policies.lean
+index e9e6e1c..ccc9a50 100644
+--- a/UAI/Setup/Policies.lean
++++ b/UAI/Setup/Policies.lean
+@@ -23,7 +23,7 @@ differs.
+ A policy that saw only the history could not express that, and so could not
+ express the optimal finite-horizon policies the theory is about. This is not a
+ hypothetical concern: the greedy policy constructed in
+-`Optimality/FiniteHorizon.lean` is genuinely non-stationary, and under a
++`Optimality/FiniteHorizon.lean` is genuinely horizon-dependent, and under a
+ history-only definition it would be inexpressible.
+ 
+ ## Why "remaining" rather than "elapsed"
+@@ -68,20 +68,36 @@ def const (a : A) : Policy A E := fun _ _ => a
+ @[simp] theorem const_apply (a : A) (n : ℕ) (h : History A E) :
+     const a n h = a := rfl
+ 
+-/-- A **stationary** policy: one whose action depends on the history but not on
+-how much time is left.
+-
+-This is a genuinely important special case, not a convenience. Several results
+-are true only for stationary policies -- see
+-`expectedReturn_mono_horizon_of_stationary` -- and, pleasingly, the
+-*infinite*-horizon optimal policy turns out to be stationary
+-(`Agent/InfiniteHorizon.lean`), so those restricted results apply to it. -/
++/-- A **horizon-independent** policy (named `ofStationary` for backwards
++compatibility): one whose action depends on the full interaction history `h`
++but not on how many cycles `n` remain.
++
++Terminology note: in standard MDP/RL theory (e.g. Puterman 1994), "stationary"
++usually means Markovian and time-homogeneous (`S → A`). Because AIXI has no
++state space, `f : History A E → A` is still **history-dependent** rather than
++Markovian (and a finite history `h` never recurs along a trajectory since
++`h.length` equals elapsed time). What `ofStationary` captures is specifically
++**horizon-independence** -- independence from the remaining-budget counter `n`.
++
++Several results hold only for horizon-independent policies -- see
++`expectedReturn_mono_horizon_of_stationary` and `expectedReturnForever` -- and
++the infinite-horizon optimal policy turns out to be horizon-independent
++(`Agent/InfiniteHorizon.lean`), so those results apply to it. -/
+ def ofStationary (f : History A E → A) : Policy A E := fun _ h => f h
+ 
+ @[simp] theorem ofStationary_apply (f : History A E → A) (n : ℕ)
+     (h : History A E) :
+     ofStationary f n h = f h := rfl
+ 
++/-- Alias for `Policy.ofStationary` emphasising that `f : History A E → A` is
++horizon-independent (free of the remaining-cycles counter `n`) while still
++depending on the full history `h`, rather than being Markov stationary. -/
++abbrev ofHorizonIndependent := @Policy.ofStationary
++
++theorem ofHorizonIndependent_apply (f : History A E → A) (n : ℕ)
++    (h : History A E) :
++    ofHorizonIndependent f n h = f h := rfl
++
+ /-- Policies exist whenever actions do. -/
+ instance [Inhabited A] : Inhabited (Policy A E) := ⟨const default⟩
+ 
+-- 
+2.53.0
+
